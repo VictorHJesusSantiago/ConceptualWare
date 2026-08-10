@@ -3,14 +3,6 @@ import axios from 'axios';
 import { getCircuitBreaker, CircuitOpenError } from '../middleware/circuitBreaker.js';
 import { forwardedHeaders } from '../middleware/correlationId.js';
 
-/**
- * Concept #12 — BFF thin proxy: repassa ao backend as demos stateless de
- * conceitos "core" (grafos, DS avançadas, strings, concorrência, padrões
- * arquiteturais). Sem lógica de negócio aqui — só validação de shape via
- * passthrough e proteção via circuit breaker (mesma dependência downstream
- * que os outros proxies do gateway).
- */
-
 const router = Router();
 const BACKEND = process.env['BACKEND_URL'] ?? 'http://localhost:8080';
 const backendCircuit = getCircuitBreaker('backend');
@@ -26,7 +18,7 @@ router.all('/*', async (req: Request, res: Response, next: NextFunction) => {
         data: req.body,
         timeout: 10_000,
         headers: forwardedHeaders(req),
-        validateStatus: () => true, // repassa o status code do backend tal como está
+        validateStatus: () => true,
       })
     );
     res.status(response.status).json(response.data);
