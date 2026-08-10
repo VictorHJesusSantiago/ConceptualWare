@@ -1,18 +1,6 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import { Algorithm, AuthTokens, ExecutionResult, Paginated, User } from '../types/index.js';
 
-/**
- * Concept #25 — REST API client: GET, POST, PUT, PATCH, DELETE
- *   Paginação, Filtros, Autenticação via Bearer token
- * Concept #18 — Async: async/await, Promise, interceptors
- * Concept #16 — HTTP: status codes, headers, CORS
- * Concept #8  — FP: composição de funções (interceptors como middleware pipeline)
- */
-
-// ── Axios Instance (Concept #14 — DRY, Singleton-like config) ────────────────
-
-// VITE_API_BASE_URL definido em .env (ver .env.example).
-// Não use VITE_API_URL — nome divergente do .env.example causava fallback silencioso.
 const api: AxiosInstance = axios.create({
   baseURL: import.meta.env['VITE_API_BASE_URL'] ?? 'http://localhost:3001',
   timeout: 15_000,
@@ -21,16 +9,6 @@ const api: AxiosInstance = axios.create({
     Accept: 'application/json',
   },
 });
-
-// ── Token source injection (quebra o ciclo api ↔ store) ───────────────────────
-//
-// ADR-004: access token fica apenas em memória (na store Zustand), nunca em
-// localStorage. api.ts não pode importar a store diretamente pois cria ciclo:
-//   api.ts → store/index.ts → services/api.ts
-//
-// Solução: padrão de injeção — a store se registra como fonte de token logo
-// após ser criada (ver store/index.ts: registerTokenSource / registerOnExpired).
-// Antes do registro, as callbacks são no-ops seguros.
 
 let _getAccessToken: () => string | null = () => null;
 let _getRefreshToken: () => string | null = () => null;
@@ -49,16 +27,12 @@ export function registerTokenSource(
   _onSessionExpired = onExpired;
 }
 
-// ── Request interceptor — attach JWT (Concept #21) ────────────────────────────
-
 api.interceptors.request.use(config => {
   const token = _getAccessToken();
   if (token) config.headers['Authorization'] = `Bearer ${token}`;
   config.headers['X-Request-ID'] = crypto.randomUUID().slice(0, 8);
   return config;
 });
-
-// ── Response interceptor — silent refresh em 401 (Concept #21) ────────────────
 
 let isRefreshing = false;
 let pendingQueue: Array<{ resolve: (token: string) => void; reject: (e: unknown) => void }> = [];
@@ -78,7 +52,7 @@ api.interceptors.response.use(
         });
       }
 
-      (originalRequest as Record<string, unknown>)['_retry'] = true;
+      (originalRequest as unknown as Record<string, unknown>)['_retry'] = true;
       isRefreshing = true;
 
       try {
@@ -107,8 +81,6 @@ api.interceptors.response.use(
   }
 );
 
-// ── Auth API ──────────────────────────────────────────────────────────────────
-
 export const authApi = {
   register: (email: string, username: string, password: string) =>
     api.post<AuthTokens>('/api/v1/auth/register', { email, username, password }).then(r => r.data),
@@ -122,8 +94,6 @@ export const authApi = {
   refresh: (refreshToken: string) =>
     api.post<AuthTokens>('/api/v1/auth/refresh', { refreshToken }).then(r => r.data),
 };
-
-// ── Algorithm API (Concept #25) ───────────────────────────────────────────────
 
 export const algorithmApi = {
   list: (params?: {
@@ -150,8 +120,6 @@ export const algorithmApi = {
   rate: (slug: string, rating: number) =>
     api.post(`/api/v1/algorithms/${slug}/rate`, { rating }).then(r => r.data),
 };
-
-// ── User API ──────────────────────────────────────────────────────────────────
 
 export const userApi = {
   me: () => api.get<User>('/api/v1/users/me').then(r => r.data),

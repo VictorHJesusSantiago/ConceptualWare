@@ -1,4 +1,3 @@
-# ── Build Stage ────────────────────────────────────────────────────────────────
 FROM node:20-alpine AS builder
 
 WORKDIR /app
@@ -10,7 +9,6 @@ COPY tsconfig.json .
 COPY src ./src
 RUN npm run build
 
-# ── Runtime Stage ──────────────────────────────────────────────────────────────
 FROM node:20-alpine
 
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
