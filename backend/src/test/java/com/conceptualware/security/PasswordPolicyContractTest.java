@@ -9,31 +9,14 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Concept #19 — Contract Test: garante SSOT (Single Source of Truth) entre a
- * política de senha do backend (@Pattern em AuthController.RegisterRequest)
- * e o schema Zod do gateway (gateway/src/routes/auth.ts — RegisterSchema).
- *
- * CLAUDE.md — regra #6 do watchlist: "Nunca deixe validação de senha divergir
- * entre gateway e backend". Este teste falha em CI se alguém alterar um lado
- * sem replicar no outro, ANTES de virar um bug de produção (ex.: gateway
- * aceita uma senha que o backend rejeita com 400, quebrando o cadastro).
- *
- * As regex abaixo são cópias literais das usadas em:
- *   - backend: AuthController.RegisterRequest (@Pattern)
- *   - gateway: routes/auth.ts RegisterSchema (z.string().regex(...))
- * Se você mudar a política em um lado, atualize também este teste E o outro lado.
- */
 class PasswordPolicyContractTest {
 
-    // Espelha exatamente os 3 @Pattern de AuthController.RegisterRequest
     private static final Pattern BACKEND_UPPERCASE = Pattern.compile(".*[A-Z].*");
     private static final Pattern BACKEND_LOWERCASE = Pattern.compile(".*[a-z].*");
     private static final Pattern BACKEND_DIGIT     = Pattern.compile(".*[0-9].*");
     private static final int BACKEND_MIN_LENGTH = 8;
     private static final int BACKEND_MAX_LENGTH = 128;
 
-    // Espelha exatamente os 3 .regex() de RegisterSchema no gateway (Zod)
     private static final Pattern GATEWAY_UPPERCASE = Pattern.compile("[A-Z]");
     private static final Pattern GATEWAY_LOWERCASE = Pattern.compile("[a-z]");
     private static final Pattern GATEWAY_DIGIT     = Pattern.compile("[0-9]");

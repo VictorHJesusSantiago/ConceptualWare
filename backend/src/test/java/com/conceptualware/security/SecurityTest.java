@@ -10,15 +10,8 @@ import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
 
-/**
- * Concept #21 — Security: SQL Injection, XXE, SSRF, Deserialization,
- *               Argon2/PBKDF2, TOTP/MFA, Key Rotation, Zero Trust, SBOM
- * Concept #19 — TDD: security property tests
- */
 @DisplayName("Category 21 — Security: Complete Test Suite")
 class SecurityTest {
-
-    // ── SQL Injection Prevention ──────────────────────────────────────────────
 
     @Nested
     @DisplayName("SQL Injection")
@@ -51,7 +44,6 @@ class SecurityTest {
         @DisplayName("Safe LDAP filter uses escaped input")
         void safeLdapFilter() {
             String filter = SecurityVulnerabilityDemo.buildSafeLdapFilter("admin", "pass)word");
-            // Must not have unescaped ) that would break filter
             assertThat(filter).contains("\\29");
         }
 
@@ -65,8 +57,6 @@ class SecurityTest {
                 .hasMessageContaining("Path traversal");
         }
     }
-
-    // ── SSRF Prevention ───────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("SSRF Prevention")
@@ -116,8 +106,6 @@ class SecurityTest {
         }
     }
 
-    // ── XXE Prevention ────────────────────────────────────────────────────────
-
     @Nested
     @DisplayName("XXE Prevention")
     class XXETests {
@@ -146,11 +134,9 @@ class SecurityTest {
             assertThatThrownBy(() -> parser.parse(
                 new org.xml.sax.InputSource(new java.io.StringReader(xxePayload)),
                 new org.xml.sax.helpers.DefaultHandler()))
-                .isInstanceOf(Exception.class); // DTD processing throws
+                .isInstanceOf(Exception.class);
         }
     }
-
-    // ── Cryptography ─────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Advanced Cryptography — PBKDF2")
@@ -185,7 +171,7 @@ class SecurityTest {
         void pbkdf2UniqueSalt() throws Exception {
             String h1 = AdvancedCryptographyService.hashPasswordPbkdf2("same");
             String h2 = AdvancedCryptographyService.hashPasswordPbkdf2("same");
-            assertThat(h1).isNotEqualTo(h2); // different random salts
+            assertThat(h1).isNotEqualTo(h2);
         }
 
         @Test
@@ -205,8 +191,6 @@ class SecurityTest {
             assertThat(config.toSpringProperties()).containsKey("server.ssl.key-store");
         }
     }
-
-    // ── MFA / TOTP ────────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("MFA — TOTP (RFC 6238)")
@@ -254,17 +238,15 @@ class SecurityTest {
         void totpRejectsNull() throws Exception {
             byte[] secret = MFAService.generateSecret();
             assertThat(MFAService.verifyTOTP(secret, null)).isFalse();
-            assertThat(MFAService.verifyTOTP(secret, "12345")).isFalse(); // 5 digits
+            assertThat(MFAService.verifyTOTP(secret, "12345")).isFalse();
         }
 
         @Test
         @DisplayName("TOTP for known timestamp matches RFC 6238 test vector")
         void totpKnownVector() throws Exception {
-            // RFC 6238 test: seed = "12345678901234567890", T=59s, expected=94287082 (but 6-digit: 287082)
             byte[] seed = "12345678901234567890".getBytes();
             String code = MFAService.generateTOTP(seed, 59L);
             assertThat(code).hasSize(6);
-            // The TOTP value at T=59 step=1 with SHA1 is 94287082 → 6-digit = 94287082 % 1000000 = 287082
             assertThat(code).isEqualTo("287082");
         }
 
@@ -295,8 +277,6 @@ class SecurityTest {
             assertThat(enrollment.otpAuthUri()).startsWith("otpauth://");
         }
     }
-
-    // ── Key Rotation ──────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Key Rotation")
@@ -355,8 +335,6 @@ class SecurityTest {
         }
     }
 
-    // ── Zero Trust ────────────────────────────────────────────────────────────
-
     @Nested
     @DisplayName("Zero Trust Architecture")
     class ZeroTrustTests {
@@ -395,7 +373,7 @@ class SecurityTest {
             var ctx = new ZeroTrustService.AccessContext(
                 "user-1", Set.of("verified-mfa"), "engineering",
                 "10.0.0.5", "managed",
-                Instant.now().minusSeconds(3600 - 14400), // 10am UTC
+                Instant.now().minusSeconds(3600 - 14400),
                 "/api/data", "read"
             );
             assertThat(ZeroTrustService.evaluateAccess(ctx))
