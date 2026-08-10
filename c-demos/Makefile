@@ -1,6 +1,3 @@
-# ConceptualWare — C/C++ Memory Concepts Demo
-# Demonstrates: pointers, malloc/free, smart pointers, RAII, CoW, cache, memory layout
-
 CC      = gcc
 CXX     = g++
 CFLAGS  = -std=c11   -Wall -Wextra -g -fsanitize=address,undefined

@@ -1,4 +1,3 @@
-# ── Build Stage ────────────────────────────────────────────────────────────────
 FROM node:20-alpine AS builder
 
 WORKDIR /app
@@ -9,14 +8,18 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# ── Nginx Stage ────────────────────────────────────────────────────────────────
 FROM nginx:1.25-alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# SPA routing: redirect all 404s to index.html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-EXPOSE 80
+RUN sed -i '/^user /d' /etc/nginx/nginx.conf \
+ && chown -R nginx:nginx /usr/share/nginx/html /var/cache/nginx /var/log/nginx \
+ && touch /var/run/nginx.pid && chown nginx:nginx /var/run/nginx.pid
+
+USER nginx
+
+EXPOSE 8080
 
 CMD ["nginx", "-g", "daemon off;"]
