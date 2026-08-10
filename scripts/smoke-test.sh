@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Smoke test pós-deploy local — verifica que os serviços essenciais respondem
-# antes de considerar um deploy/subida local bem-sucedida. Não substitui a
-# suíte de testes automatizados; é uma checagem rápida de "está tudo no ar?".
-#
-# Uso: bash scripts/smoke-test.sh
-#   Variáveis opcionais: GATEWAY_URL, BACKEND_URL, FRONTEND_URL
 
 set -uo pipefail
 
