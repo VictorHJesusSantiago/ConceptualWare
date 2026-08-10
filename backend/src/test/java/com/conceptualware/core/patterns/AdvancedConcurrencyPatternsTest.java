@@ -14,8 +14,6 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("Advanced Concurrency Patterns")
 class AdvancedConcurrencyPatternsTest {
 
-    // ── Active Object ──────────────────────────────────────────────────────────
-
     @Test
     @Timeout(5)
     @DisplayName("ActiveObject: submit executes command asynchronously")
@@ -50,15 +48,12 @@ class AdvancedConcurrencyPatternsTest {
             futures.add(account.deposit(amount));
         }
 
-        // Wait for all deposits
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(5, TimeUnit.SECONDS);
 
         long balance = account.getBalance().get(3, TimeUnit.SECONDS);
         assertEquals(depositCount * amount, balance);
         account.shutdown();
     }
-
-    // ── Monitor Object ────────────────────────────────────────────────────────
 
     @Test
     @Timeout(5)
@@ -78,22 +73,20 @@ class AdvancedConcurrencyPatternsTest {
     @DisplayName("MonitorBoundedBuffer: producer blocks when full, resumes after take")
     void testMonitorBufferBlocking() throws Exception {
         var buf = new AdvancedConcurrencyPatterns.MonitorBoundedBuffer<Integer>(1);
-        buf.put(42);    // fills the buffer
+        buf.put(42);
 
-        // Producer thread will block trying to put second item
         var producerDone = new CountDownLatch(1);
         Thread producer = Thread.ofVirtual().start(() -> {
             try {
-                buf.put(99);  // blocks until consumer takes
+                buf.put(99);
                 producerDone.countDown();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         });
 
-        // Consumer releases producer by taking
         Thread.sleep(100);
-        assertEquals(42, buf.take());   // unblocks producer
+        assertEquals(42, buf.take());
 
         assertTrue(producerDone.await(3, TimeUnit.SECONDS));
         assertEquals(99, buf.take());
@@ -111,8 +104,6 @@ class AdvancedConcurrencyPatternsTest {
         assertEquals("world", buf.take());
     }
 
-    // ── Half-Sync/Half-Async ──────────────────────────────────────────────────
-
     @Test
     @Timeout(5)
     @DisplayName("HalfSyncHalfAsync: data accepted async and processed sync")
@@ -120,10 +111,9 @@ class AdvancedConcurrencyPatternsTest {
         var server = new AdvancedConcurrencyPatterns.HalfSyncHalfAsync.Server(100, 2);
 
         byte[] payload = "test-data".getBytes();
-        boolean accepted = server.onDataReceived(payload);   // non-blocking
+        boolean accepted = server.onDataReceived(payload);
         assertTrue(accepted, "Async layer should accept the request");
 
-        // Sync layer processes and enqueues response
         Optional<AdvancedConcurrencyPatterns.HalfSyncHalfAsync.Response> response =
             server.pollResponse(3000);
 

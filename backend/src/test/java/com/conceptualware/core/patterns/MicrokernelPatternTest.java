@@ -20,7 +20,6 @@ class MicrokernelPatternTest {
 
         MicrokernelPattern.ConceptualWareKernel kernel = new MicrokernelPattern.ConceptualWareKernel();
 
-        // Wrapper plugins that record start order
         kernel.register(new MicrokernelPattern.Plugin() {
             @Override public String id()             { return "security"; }
             @Override public String[] dependencies() { return new String[0]; }
@@ -107,7 +106,7 @@ class MicrokernelPatternTest {
 
             @Override
             public void start(MicrokernelPattern.PluginContext ctx) {
-                ctx.registerService(Runnable.class, () -> {});  // register a Runnable service
+                ctx.registerService(Runnable.class, () -> {});
             }
 
             @Override public void stop() {}
@@ -138,7 +137,6 @@ class MicrokernelPatternTest {
     void testCircularDependencyDetected() {
         MicrokernelPattern.ConceptualWareKernel kernel = new MicrokernelPattern.ConceptualWareKernel();
 
-        // A depends on B, B depends on A → cycle
         kernel.register(new MicrokernelPattern.Plugin() {
             @Override public String id()             { return "A"; }
             @Override public String[] dependencies() { return new String[]{"B"}; }

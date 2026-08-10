@@ -6,16 +6,8 @@ import java.util.concurrent.*;
 
 import static org.assertj.core.api.Assertions.*;
 
-/**
- * Concept #19 — TDD: unit tests for concurrency patterns
- * Concept #13 — Design Patterns: Active Object, Monitor Object,
- *               Half-Sync/Half-Async, Microkernel
- * Concept #17 — Concorrência: thread safety, blocking/non-blocking
- */
 @DisplayName("Concurrency Patterns — Unit Tests")
 class ConcurrencyPatternsTest {
-
-    // ── Active Object ─────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Active Object Pattern")
@@ -54,8 +46,6 @@ class ConcurrencyPatternsTest {
         }
     }
 
-    // ── Monitor Object ────────────────────────────────────────────────────────
-
     @Nested
     @DisplayName("Monitor Object Pattern")
     class MonitorObjectTests {
@@ -85,8 +75,6 @@ class ConcurrencyPatternsTest {
         }
     }
 
-    // ── Half-Sync / Half-Async ────────────────────────────────────────────────
-
     @Nested
     @DisplayName("Half-Sync/Half-Async Pattern")
     class HalfSyncHalfAsyncTests {
@@ -106,8 +94,6 @@ class ConcurrencyPatternsTest {
             }
         }
     }
-
-    // ── Microkernel ───────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Microkernel Pattern")
