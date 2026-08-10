@@ -3,12 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/index.js';
 import { userApi } from '../services/api.js';
 
-/**
- * Concept #6  — React lifecycle, hooks
- * Concept #25 — REST API: user data
- * Concept #27 — Observability: display user metrics
- */
-
 export default function ProfilePage(): React.ReactElement {
   const { user, logout } = useAuthStore();
 
@@ -31,7 +25,7 @@ export default function ProfilePage(): React.ReactElement {
       <div className="max-w-3xl mx-auto px-6 py-8 space-y-6">
         <h1 className="text-2xl font-bold">Profile</h1>
 
-        {/* User card */}
+        {}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 flex items-start gap-5">
           <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-2xl font-bold flex-shrink-0">
             {info?.username?.[0]?.toUpperCase() ?? '?'}
@@ -52,7 +46,7 @@ export default function ProfilePage(): React.ReactElement {
           </div>
         </div>
 
-        {/* Stats grid */}
+        {}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[
             { label: 'Total Points',      value: profile?.totalPoints ?? 0 },
@@ -67,7 +61,7 @@ export default function ProfilePage(): React.ReactElement {
           ))}
         </div>
 
-        {/* Progress */}
+        {}
         {progress && (
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
             <h3 className="font-semibold mb-4">Concept Progress</h3>
@@ -90,7 +84,7 @@ export default function ProfilePage(): React.ReactElement {
           </div>
         )}
 
-        {/* Account actions */}
+        {}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <h3 className="font-semibold mb-4 text-red-400">Danger Zone</h3>
           <button

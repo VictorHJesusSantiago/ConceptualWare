@@ -3,13 +3,6 @@ import axios from 'axios';
 import GraphVisualizer, { GraphEdgeInput } from '../components/GraphVisualizer.js';
 import DiffView from '../components/DiffView.js';
 
-/**
- * Concept #6  — Playground interativo: editor de entrada + botão "rodar"
- *   disparando execução real contra o backend (via gateway).
- * Concept #5  — Visualização de algoritmos de grafo (Tarjan/Kosaraju SCC).
- * Concept #26 — Diff view de complexidade (naive vs. otimizado).
- */
-
 const GATEWAY = (import.meta as any).env?.['VITE_API_BASE_URL'] ?? 'http://localhost:3001';
 
 const DEFAULT_EDGES: GraphEdgeInput[] = [
@@ -86,15 +79,19 @@ export default function PlaygroundPage(): React.ReactElement {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <PlaygroundCard title="Grafos — Componentes Fortemente Conexos (Tarjan)">
-          <label className="block text-xs mb-1 text-[var(--fg)] opacity-70">Vértices</label>
+          {
+}
+          <label htmlFor="graph-vertices" className="block text-xs mb-1 text-[var(--fg)] opacity-70">Vértices</label>
           <input
+            id="graph-vertices"
             type="number"
             value={vertices}
             onChange={(e) => setVertices(Number(e.target.value))}
             className="w-full mb-3 rounded-md bg-[var(--surface-2)] border border-[var(--border)] px-3 py-2 text-sm text-[var(--fg)]"
           />
-          <label className="block text-xs mb-1 text-[var(--fg)] opacity-70">Arestas (JSON)</label>
+          <label htmlFor="graph-edges" className="block text-xs mb-1 text-[var(--fg)] opacity-70">Arestas (JSON)</label>
           <textarea
+            id="graph-edges"
             value={edgesJson}
             onChange={(e) => setEdgesJson(e.target.value)}
             rows={6}
@@ -116,14 +113,16 @@ export default function PlaygroundPage(): React.ReactElement {
 
         <div className="space-y-6">
           <PlaygroundCard title="Strings — Z-Algorithm Search">
-            <label className="block text-xs mb-1 text-[var(--fg)] opacity-70">Texto</label>
+            <label htmlFor="zsearch-text" className="block text-xs mb-1 text-[var(--fg)] opacity-70">Texto</label>
             <input
+              id="zsearch-text"
               value={zText}
               onChange={(e) => setZText(e.target.value)}
               className="w-full mb-3 rounded-md bg-[var(--surface-2)] border border-[var(--border)] px-3 py-2 text-sm text-[var(--fg)]"
             />
-            <label className="block text-xs mb-1 text-[var(--fg)] opacity-70">Padrão</label>
+            <label htmlFor="zsearch-pattern" className="block text-xs mb-1 text-[var(--fg)] opacity-70">Padrão</label>
             <input
+              id="zsearch-pattern"
               value={zPattern}
               onChange={(e) => setZPattern(e.target.value)}
               className="w-full mb-3 rounded-md bg-[var(--surface-2)] border border-[var(--border)] px-3 py-2 text-sm text-[var(--fg)]"

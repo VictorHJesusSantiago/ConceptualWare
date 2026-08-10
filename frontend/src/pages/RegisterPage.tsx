@@ -3,11 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { useAuthStore } from '../store/index.js';
 
-/**
- * Concept #21 — Security: Zod schema validation, password policy
- * Concept #3  — TypeScript: discriminated unions for form state
- */
-
 const RegisterSchema = z.object({
   username: z.string().min(3).max(30).regex(/^[a-zA-Z0-9_-]+$/, 'Letters, numbers, _ and - only'),
   email: z.string().email('Invalid email address'),
@@ -50,7 +45,6 @@ export default function RegisterPage(): React.ReactElement {
       await register(form.username, form.email, form.password);
       navigate('/dashboard');
     } catch {
-      // error is in store
     }
   };
 
