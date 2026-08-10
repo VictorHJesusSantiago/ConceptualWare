@@ -1,7 +1,3 @@
-# Concept #22 — Terraform: Variables
-# Variables make configurations reusable across environments.
-# Override via: terraform.tfvars, environment-specific .tfvars, or env vars (TF_VAR_*)
-
 variable "aws_region" {
   description = "AWS region for all resources"
   type        = string

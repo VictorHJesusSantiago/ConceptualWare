@@ -1,6 +1,3 @@
-# Concept #22 — Terraform: Outputs
-# Outputs expose values after apply — used by other modules or CI/CD pipelines.
-
 output "eks_cluster_name" {
   description = "EKS cluster name"
   value       = module.eks.cluster_name
@@ -9,7 +6,7 @@ output "eks_cluster_name" {
 output "eks_cluster_endpoint" {
   description = "EKS cluster API endpoint"
   value       = module.eks.cluster_endpoint
-  sensitive   = true   # masked in console output
+  sensitive   = true
 }
 
 output "vpc_id" {
