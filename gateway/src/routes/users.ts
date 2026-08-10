@@ -5,8 +5,6 @@ import { authenticate } from '../middleware/auth.js';
 const router = Router();
 const BACKEND = process.env['BACKEND_URL'] ?? 'http://localhost:8080';
 
-// ── GET /api/v1/users/me ──────────────────────────────────────────────────────
-
 router.get('/me', authenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const response = await axios.get(`${BACKEND}/api/v1/users/${req.user?.sub}`, {
@@ -18,8 +16,6 @@ router.get('/me', authenticate, async (req: Request, res: Response, next: NextFu
     next(error);
   }
 });
-
-// ── GET /api/v1/users/leaderboard ────────────────────────────────────────────
 
 router.get('/leaderboard', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -33,8 +29,6 @@ router.get('/leaderboard', async (req: Request, res: Response, next: NextFunctio
     next(error);
   }
 });
-
-// ── GET /api/v1/users/me/progress ────────────────────────────────────────────
 
 router.get('/me/progress', authenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
