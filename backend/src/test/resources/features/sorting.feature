@@ -1,7 +1,3 @@
-# Concept #19 — BDD: Behavior-Driven Development (Gherkin / Cucumber)
-# Gherkin syntax: Feature → Scenario → Given-When-Then
-# This .feature file IS the executable specification (ATDD).
-
 Feature: Sorting Algorithms
   As a developer using ConceptualWare
   I want to execute sorting algorithms against arbitrary input

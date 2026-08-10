@@ -1,8 +1,3 @@
-# Test profile: H2 in-memory, no Redis, MongoDB embutido (Flapdoodle — ver pom.xml
-# de.flapdoodle.embed.mongo.spring31x). O 'uri' abaixo é ignorado quando o
-# EmbeddedMongoAutoConfiguration está ativo — ele substitui o MongoClient por um
-# apontando para uma instância mongod real baixada e iniciada localmente numa
-# porta aleatória. Precisa da versão explícita (senão falha ao subir o contexto).
 de:
   flapdoodle:
     mongodb:
@@ -35,9 +30,8 @@ spring:
       enabled: false
 
   cache:
-    type: simple  # Use simple (ConcurrentHashMap) cache in tests — no Redis needed
+    type: simple
 
-# Disable Redis auto-configuration in tests (avoids connection refused)
 autoconfigure:
   exclude:
     - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
@@ -46,7 +40,7 @@ autoconfigure:
 management:
   tracing:
     sampling:
-      probability: 0.0  # No tracing in tests
+      probability: 0.0
 
 logging:
   level:
