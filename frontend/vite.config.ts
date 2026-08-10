@@ -17,7 +17,6 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        // Code splitting for lazy-loaded pages (Concept #26 — Performance)
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
           query:  ['@tanstack/react-query'],
