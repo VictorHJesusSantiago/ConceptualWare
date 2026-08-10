@@ -4,15 +4,6 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { algorithmApi } from '../services/api.js';
 import { useAlgorithmStore, useAuthStore } from '../store/index.js';
 
-/**
- * Concept #6  — Paradigma orientado a eventos, Reativo
- * Concept #18 — Async: useMutation, async execution, WebSocket for real-time steps
- * Concept #26 — Performance: useCallback, useRef (avoid re-renders)
- * Concept #5  — Visualização de algoritmos passo-a-passo
- */
-
-// ── Array Visualizer ─────────────────────────────────────────────────────────
-
 interface ArrayVisualizerProps {
   array: number[];
   comparing?: [number, number];
@@ -49,8 +40,6 @@ function ArrayVisualizer({ array, comparing, swapping, sorted }: ArrayVisualizer
   );
 }
 
-// ── Complexity Chart ──────────────────────────────────────────────────────────
-
 function ComplexityChart({ notation }: { notation: string }): React.ReactElement {
   const nValues = [10, 50, 100, 500, 1000];
 
@@ -86,8 +75,6 @@ function ComplexityChart({ notation }: { notation: string }): React.ReactElement
   );
 }
 
-// ── Main Detail Page ──────────────────────────────────────────────────────────
-
 export default function AlgorithmDetail(): React.ReactElement {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -106,8 +93,11 @@ export default function AlgorithmDetail(): React.ReactElement {
     queryKey: ['algorithm', slug],
     queryFn: () => algorithmApi.getBySlug(slug!),
     enabled: !!slug,
-    onSuccess: (algo) => addToRecentlyViewed(algo.slug),
   });
+
+  useEffect(() => {
+    if (algorithm) addToRecentlyViewed(algorithm.slug);
+  }, [algorithm, addToRecentlyViewed]);
 
   const executeMutation = useMutation({
     mutationFn: ({ slug, input }: { slug: string; input: number[] }) =>
@@ -162,7 +152,7 @@ export default function AlgorithmDetail(): React.ReactElement {
 
   return (
     <div className="min-h-screen bg-gray-950 text-white">
-      {/* Nav */}
+      {}
       <nav className="px-6 py-4 border-b border-gray-800">
         <div className="max-w-7xl mx-auto flex items-center gap-3">
           <button onClick={() => navigate('/algorithms')} className="text-gray-400 hover:text-white">
@@ -175,7 +165,7 @@ export default function AlgorithmDetail(): React.ReactElement {
 
       <div className="max-w-7xl mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        {/* Left: Info */}
+        {}
         <div className="space-y-4">
           <div>
             <h1 className="text-3xl font-bold text-white mb-1">{algorithm.name}</h1>
@@ -186,7 +176,7 @@ export default function AlgorithmDetail(): React.ReactElement {
             <p className="text-gray-400 text-sm">{algorithm.description}</p>
           </div>
 
-          {/* Complexity */}
+          {}
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
             <h3 className="font-semibold mb-3 text-sm text-gray-300">Complexity</h3>
             <div className="space-y-2">
@@ -201,7 +191,7 @@ export default function AlgorithmDetail(): React.ReactElement {
             </div>
           </div>
 
-          {/* Tags */}
+          {}
           {algorithm.tags.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {algorithm.tags.map(tag => (
@@ -212,7 +202,7 @@ export default function AlgorithmDetail(): React.ReactElement {
             </div>
           )}
 
-          {/* Stats */}
+          {}
           <div className="flex gap-4 text-sm text-gray-500">
             <span>👁 {algorithm.viewCount.toLocaleString()}</span>
             <span>❤ {algorithm.likeCount.toLocaleString()}</span>
@@ -220,9 +210,9 @@ export default function AlgorithmDetail(): React.ReactElement {
           </div>
         </div>
 
-        {/* Right: Interactive */}
+        {}
         <div className="lg:col-span-2 space-y-4">
-          {/* Tabs */}
+          {}
           <div className="flex gap-1 bg-gray-900 rounded-lg p-1 w-fit">
             {(['visualizer', 'code', 'complexity', 'analysis'] as const).map(tab => (
               <button
@@ -239,12 +229,12 @@ export default function AlgorithmDetail(): React.ReactElement {
             ))}
           </div>
 
-          {/* Visualizer Tab */}
+          {}
           {activeTab === 'visualizer' && (
             <div className="space-y-4">
               <ArrayVisualizer array={currentArray.slice(0, 50)} />
 
-              {/* Input */}
+              {}
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -268,7 +258,7 @@ export default function AlgorithmDetail(): React.ReactElement {
                 </button>
               </div>
 
-              {/* Result */}
+              {}
               {executionResult && (
                 <div className="bg-gray-900 border border-green-500/30 rounded-lg p-3">
                   <div className="flex justify-between text-xs text-gray-400 mb-2">
@@ -283,7 +273,7 @@ export default function AlgorithmDetail(): React.ReactElement {
             </div>
           )}
 
-          {/* Complexity Tab */}
+          {}
           {activeTab === 'complexity' && (
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-6">
               <div>
@@ -297,7 +287,7 @@ export default function AlgorithmDetail(): React.ReactElement {
             </div>
           )}
 
-          {/* Analysis Tab */}
+          {}
           {activeTab === 'analysis' && (
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
               <h3 className="font-semibold mb-4">Algorithm Analysis</h3>

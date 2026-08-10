@@ -5,18 +5,6 @@ import { algorithmApi } from '../services/api.js';
 import { Algorithm, Category, Difficulty } from '../types/index.js';
 import { useAlgorithmStore } from '../store/index.js';
 
-/**
- * Concept #6  — Paradigma orientado a eventos, Reativo (React hooks)
- * Concept #7  — OOP: Component composition, encapsulated state
- * Concept #18 — Async: useQuery (data fetching), debounce, useEffect
- * Concept #26 — Performance: useMemo, useCallback (memoization), debounce search
- * Concept #8  — FP: Pure components, immutable state, filter/map
- * Concept #13 — Compound Component Pattern, Strategy Pattern (sorting)
- * Concept #4  — Data Structures: virtual list rendering for large datasets
- */
-
-// ── Debounce hook (Concept #26) ───────────────────────────────────────────────
-
 function useDebounce<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -25,8 +13,6 @@ function useDebounce<T>(value: T, delay: number): T {
   }, [value, delay]);
   return debounced;
 }
-
-// ── Complexity Badge ───────────────────────────────────────────────────────────
 
 const COMPLEXITY_COLORS: Record<string, string> = {
   'O(1)':      'bg-green-500/20 text-green-400 border-green-500/30',
@@ -45,8 +31,6 @@ function ComplexityBadge({ complexity }: { complexity: string }): React.ReactEle
   );
 }
 
-// ── Difficulty Badge ────────────────────────────────────────────────────────────
-
 const DIFFICULTY_COLORS: Record<Difficulty, string> = {
   EASY:   'text-green-400',
   MEDIUM: 'text-yellow-400',
@@ -61,8 +45,6 @@ function DifficultyBadge({ difficulty }: { difficulty: Difficulty }): React.Reac
     </span>
   );
 }
-
-// ── Algorithm Card ─────────────────────────────────────────────────────────────
 
 interface AlgorithmCardProps {
   algorithm: Algorithm;
@@ -111,8 +93,6 @@ function AlgorithmCard({ algorithm, onClick, isFavorite, onToggleFavorite }: Alg
   );
 }
 
-// ── Main Explorer Page ────────────────────────────────────────────────────────
-
 const CATEGORIES: Category[] = [
   'SORTING', 'SEARCHING', 'GRAPH', 'DYNAMIC_PROGRAMMING',
   'STRING', 'GREEDY', 'DIVIDE_AND_CONQUER', 'BACKTRACKING',
@@ -126,7 +106,6 @@ export default function AlgorithmExplorer(): React.ReactElement {
   const [searchParams, setSearchParams] = useSearchParams();
   const { favorites, toggleFavorite, addToRecentlyViewed } = useAlgorithmStore();
 
-  // State — derived from URL params (Concept #14 — Single Source of Truth)
   const [searchTerm, setSearchTerm] = useState(searchParams.get('q') ?? '');
   const [category, setCategory] = useState<Category | ''>(
     (searchParams.get('category') as Category) ?? ''
@@ -136,9 +115,8 @@ export default function AlgorithmExplorer(): React.ReactElement {
   );
   const [page, setPage] = useState(0);
 
-  const debouncedSearch = useDebounce(searchTerm, 300); // Concept #26
+  const debouncedSearch = useDebounce(searchTerm, 300);
 
-  // Sync state to URL
   useEffect(() => {
     const params: Record<string, string> = {};
     if (debouncedSearch) params['q'] = debouncedSearch;
@@ -148,16 +126,18 @@ export default function AlgorithmExplorer(): React.ReactElement {
     setPage(0);
   }, [debouncedSearch, category, difficulty, setSearchParams]);
 
-  // Data fetching — React Query (Concept #18)
   const { data, isLoading, isError } = useQuery({
     queryKey: ['algorithms', debouncedSearch, category, difficulty, page],
     queryFn: () => debouncedSearch
       ? algorithmApi.search(debouncedSearch, page)
-      : algorithmApi.list({ category: category || undefined, difficulty: difficulty || undefined, page }),
+      : algorithmApi.list({
+          ...(category   ? { category }   : {}),
+          ...(difficulty ? { difficulty } : {}),
+          page,
+        }),
     staleTime: 2 * 60_000,
   });
 
-  // Pure derived values (Concept #8 — FP)
   const algorithms = useMemo(() => data?.items ?? [], [data]);
   const totalPages = useMemo(() =>
     data ? Math.ceil(data.total / data.pageSize) : 0
@@ -174,7 +154,7 @@ export default function AlgorithmExplorer(): React.ReactElement {
 
   return (
     <div className="min-h-screen bg-gray-950 text-white">
-      {/* Header */}
+      {}
       <header className="sticky top-0 z-10 bg-gray-950/95 backdrop-blur border-b border-gray-800 px-6 py-4">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-2xl font-bold text-white mb-1">
@@ -187,7 +167,7 @@ export default function AlgorithmExplorer(): React.ReactElement {
       </header>
 
       <main className="max-w-7xl mx-auto px-6 py-6">
-        {/* Search & Filters */}
+        {}
         <div className="flex flex-col sm:flex-row gap-4 mb-6">
           <input
             type="search"
@@ -223,7 +203,7 @@ export default function AlgorithmExplorer(): React.ReactElement {
           </select>
         </div>
 
-        {/* Results */}
+        {}
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {Array.from({ length: 9 }).map((_, i) => (
@@ -260,7 +240,7 @@ export default function AlgorithmExplorer(): React.ReactElement {
               ))}
             </div>
 
-            {/* Pagination — Concept #25 */}
+            {}
             {totalPages > 1 && (
               <div className="flex justify-center gap-2 mt-8">
                 <button
