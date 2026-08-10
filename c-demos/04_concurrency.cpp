@@ -1,18 +1,3 @@
-/**
- * C/C++ Concept — Concurrency & Memory Model
- *
- * Demonstrates:
- *   - std::thread, std::mutex, std::condition_variable
- *   - std::atomic and memory ordering (seq_cst, acquire/release, relaxed)
- *   - Lock-free data structures (Treiber stack)
- *   - Thread pool pattern
- *   - Race condition detection
- *   - std::promise / std::future (async results)
- *   - C++ memory model: happens-before, synchronizes-with
- *
- * Build: g++ -std=c++17 -Wall -pthread -O2 -o 04_concurrency 04_concurrency.cpp
- */
-
 #include <iostream>
 #include <thread>
 #include <mutex>
@@ -29,29 +14,22 @@
 using namespace std;
 using namespace std::chrono_literals;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 1. Race condition demo
-// ─────────────────────────────────────────────────────────────────────────────
-
 void race_condition_demo() {
     cout << "\n=== 1. Race Condition ===\n";
 
-    // BAD: concurrent increments without synchronization
     int counter_bad = 0;
     auto increment_unsafe = [&]() {
-        for (int i = 0; i < 10000; i++) counter_bad++;  // data race!
+        for (int i = 0; i < 10000; i++) counter_bad++;
     };
     thread t1(increment_unsafe), t2(increment_unsafe);
     t1.join(); t2.join();
     cout << "Unsafe counter (expected 20000, got): " << counter_bad << "\n";
-    // Result is non-deterministic — often < 20000 due to lost updates
 
-    // GOOD: mutex-protected counter
     int counter_safe = 0;
     mutex mtx;
     auto increment_safe = [&]() {
         for (int i = 0; i < 10000; i++) {
-            lock_guard<mutex> lock(mtx);  // RAII lock — unlocks on scope exit
+            lock_guard<mutex> lock(mtx);
             counter_safe++;
         }
     };
@@ -60,7 +38,6 @@ void race_condition_demo() {
     cout << "Safe counter (expected 20000, got): " << counter_safe << "\n";
     assert(counter_safe == 20000);
 
-    // BEST: atomic counter (lock-free, faster than mutex for simple increments)
     atomic<int> counter_atomic{0};
     auto increment_atomic = [&]() {
         for (int i = 0; i < 10000; i++) counter_atomic.fetch_add(1, memory_order_relaxed);
@@ -71,14 +48,9 @@ void race_condition_demo() {
     assert(counter_atomic.load() == 20000);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. Producer-Consumer with condition_variable
-// ─────────────────────────────────────────────────────────────────────────────
-
 void producer_consumer_demo() {
     cout << "\n=== 2. Producer-Consumer (condition_variable) ===\n";
 
-    // Bounded buffer shared between producer and consumer
     const int BUFFER_SIZE = 5;
     queue<int>         buffer;
     mutex              mtx;
@@ -89,27 +61,26 @@ void producer_consumer_demo() {
     auto producer = [&]() {
         for (int i = 1; i <= 20; i++) {
             unique_lock<mutex> lock(mtx);
-            // Wait while buffer full
             not_full.wait(lock, [&]{ return (int)buffer.size() < BUFFER_SIZE; });
             buffer.push(i);
             total_produced++;
-            not_empty.notify_one();  // wake consumer
+            not_empty.notify_one();
         }
         {
             lock_guard<mutex> lock(mtx);
             done = true;
         }
-        not_empty.notify_all();  // wake consumer so it can exit
+        not_empty.notify_all();
     };
 
     auto consumer = [&]() {
         while (true) {
             unique_lock<mutex> lock(mtx);
             not_empty.wait(lock, [&]{ return !buffer.empty() || done; });
-            if (buffer.empty()) break;  // done and empty
+            if (buffer.empty()) break;
             int val = buffer.front(); buffer.pop();
             total_consumed++;
-            not_full.notify_one();   // wake producer
+            not_full.notify_one();
         }
     };
 
@@ -121,24 +92,6 @@ void producer_consumer_demo() {
     assert(total_produced == total_consumed);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 3. C++ Memory Model — atomic memory ordering
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Memory orderings control how CPU/compiler may reorder operations:
- *
- *   relaxed:      no ordering guarantee beyond atomicity (counter stats)
- *   acquire:      load — no reads/writes before this can be reordered after it
- *   release:      store — no reads/writes after this can be reordered before it
- *   acq_rel:      both acquire and release (RMW operations like fetch_add)
- *   seq_cst:      (default) total order — slowest, strongest guarantee
- *
- * Acquire-Release idiom: common pattern for publish-subscribe
- *   Producer: data = value;  flag.store(true, release)  // "publish"
- *   Consumer: while (!flag.load(acquire));  use(data)   // "subscribe"
- *   Guarantee: consumer sees data write BEFORE flag write.
- */
 void memory_ordering_demo() {
     cout << "\n=== 3. C++ Memory Model (acquire/release) ===\n";
 
@@ -146,14 +99,12 @@ void memory_ordering_demo() {
     atomic<bool> ready{false};
 
     thread writer([&]() {
-        data = 42;                          // (1) write data
-        ready.store(true, memory_order_release);  // (2) publish
-        // "release" ensures (1) happens-before any thread that "acquires" ready
+        data = 42;
+        ready.store(true, memory_order_release);
     });
 
     thread reader([&]() {
-        while (!ready.load(memory_order_acquire));  // spin-wait
-        // "acquire" ensures we see all writes before the release store
+        while (!ready.load(memory_order_acquire));
         cout << "Reader sees data = " << data << " (expected 42)\n";
         assert(data == 42);
     });
@@ -162,23 +113,6 @@ void memory_ordering_demo() {
     reader.join();
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 4. Lock-free stack (Treiber stack)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Treiber stack (1986): lock-free stack using compare-and-swap (CAS).
- *
- * CAS: atomic_val.compare_exchange_weak(expected, desired)
- *   Atomically: if (atomic_val == expected) { atomic_val = desired; return true; }
- *              else                          { expected = atomic_val; return false; }
- *
- * ABA Problem: CAS doesn't detect if value changed from A→B→A between reads.
- * Solution: tagged pointers (combine pointer + version counter in one word).
- *
- * This implementation uses shared_ptr to handle memory safely
- * (hazard pointers or epoch-based reclamation used in production).
- */
 template<typename T>
 class LockFreeStack {
     struct Node {
@@ -187,13 +121,12 @@ class LockFreeStack {
         explicit Node(T v) : value(std::move(v)) {}
     };
 
-    atomic<shared_ptr<Node>> head;  // C++20 atomic<shared_ptr>
+    atomic<shared_ptr<Node>> head;
 
 public:
     void push(T value) {
         auto newNode = make_shared<Node>(std::move(value));
         newNode->next = head.load();
-        // CAS loop: retry if head changed while we were setting newNode->next
         while (!head.compare_exchange_weak(newNode->next, newNode));
     }
 
@@ -212,7 +145,6 @@ void lock_free_stack_demo() {
 
     LockFreeStack<int> stack;
 
-    // Multiple threads push concurrently
     vector<thread> writers;
     for (int t = 0; t < 4; t++) {
         writers.emplace_back([&stack, t]() {
@@ -221,7 +153,6 @@ void lock_free_stack_demo() {
     }
     for (auto& w : writers) w.join();
 
-    // Count items
     int count = 0;
     while (!stack.empty()) {
         auto v = stack.pop();
@@ -231,20 +162,6 @@ void lock_free_stack_demo() {
     assert(count == 100);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 5. Thread Pool
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Thread pool: reuse a fixed set of threads to execute tasks.
- * Avoids thread creation overhead for short-lived tasks.
- *
- * Pattern:
- *   - N worker threads block on a task queue
- *   - submit() enqueues a packaged_task (function + future result)
- *   - Worker threads pop tasks and execute them
- *   - Caller waits on the returned future for the result
- */
 class ThreadPool {
     vector<thread>         workers;
     queue<function<void()>> tasks;
@@ -265,7 +182,7 @@ public:
                         task = std::move(tasks.front());
                         tasks.pop();
                     }
-                    task();  // execute outside the lock
+                    task();
                 }
             });
         }
@@ -297,66 +214,45 @@ public:
 void thread_pool_demo() {
     cout << "\n=== 5. Thread Pool ===\n";
 
-    ThreadPool pool(4);  // 4 worker threads
+    ThreadPool pool(4);
 
     vector<future<int>> futures;
     for (int i = 1; i <= 16; i++) {
         futures.push_back(pool.submit([i]() {
-            this_thread::sleep_for(1ms);  // simulate work
+            this_thread::sleep_for(1ms);
             return i * i;
         }));
     }
 
     int sum = 0;
     for (auto& f : futures) sum += f.get();
-    // 1² + 2² + ... + 16² = n(n+1)(2n+1)/6 = 16*17*33/6 = 1496
     cout << "Sum of squares 1..16 = " << sum << " (expected 1496)\n";
     assert(sum == 1496);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 6. std::promise and std::future
-// ─────────────────────────────────────────────────────────────────────────────
-
 void promise_future_demo() {
     cout << "\n=== 6. std::promise / std::future ===\n";
 
-    // promise: one-time channel to pass a value between threads
     promise<int> prom;
     future<int>  fut = prom.get_future();
 
     thread worker([&prom]() {
-        this_thread::sleep_for(5ms);   // simulate async computation
-        prom.set_value(42);            // send result to future
+        this_thread::sleep_for(5ms);
+        prom.set_value(42);
     });
 
-    // Main thread can do other work, then wait for result
     cout << "Waiting for async result...\n";
-    int result = fut.get();  // blocks until value is set
+    int result = fut.get();
     cout << "Received: " << result << "\n";
     assert(result == 42);
 
     worker.join();
 
-    // std::async: higher-level wrapper (automatically creates promise/future)
     auto asyncResult = async(launch::async, [](int x) { return x * x; }, 7);
     cout << "async(7*7) = " << asyncResult.get() << "\n";
     assert(asyncResult.get() == 49);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 7. Readers-Writer Lock (shared_mutex)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * shared_mutex (C++17): multiple readers OR one exclusive writer.
- *
- *   shared_lock<shared_mutex>   — for readers (concurrent)
- *   unique_lock<shared_mutex>   — for writers (exclusive)
- *
- * Use when: reads are frequent and cheap; writes are rare and expensive.
- * Example: in-memory cache, configuration object, routing table.
- */
 void readers_writer_demo() {
     cout << "\n=== 7. Readers-Writer Lock (shared_mutex) ===\n";
 
@@ -364,23 +260,21 @@ void readers_writer_demo() {
     shared_mutex rwMutex;
     atomic<int>  readCount{0};
 
-    // Readers run concurrently
     vector<thread> readers;
     for (int i = 0; i < 8; i++) {
         readers.emplace_back([&]() {
             for (int j = 0; j < 100; j++) {
-                shared_lock<shared_mutex> lock(rwMutex);  // shared read lock
-                volatile int val = data;  // read without modifying
+                shared_lock<shared_mutex> lock(rwMutex);
+                volatile int val = data;
                 readCount.fetch_add(1, memory_order_relaxed);
                 (void)val;
             }
         });
     }
 
-    // Writer takes exclusive lock
     thread writer([&]() {
         for (int j = 0; j < 10; j++) {
-            unique_lock<shared_mutex> lock(rwMutex);  // exclusive write lock
+            unique_lock<shared_mutex> lock(rwMutex);
             data++;
         }
     });
@@ -393,10 +287,6 @@ void readers_writer_demo() {
     assert(data == 10);
     assert(readCount.load() == 800);
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// main
-// ─────────────────────────────────────────────────────────────────────────────
 
 int main() {
     cout << "══════════════════════════════════════════════════════════\n";
