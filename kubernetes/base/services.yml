@@ -1,16 +1,4 @@
-# Concept #22 — Kubernetes: Services
-#
-# A Service provides a stable network endpoint for pods.
-# Types:
-#   ClusterIP (default): internal-only, virtual IP within cluster
-#   NodePort:            exposes on each node's IP at a static port (30000-32767)
-#   LoadBalancer:        provisions cloud load balancer (AWS ELB, GCP LB)
-#   ExternalName:        DNS alias to external service
-#
-# Service discovery: pods find each other by DNS name <service-name>.<namespace>.svc.cluster.local
-# kube-proxy implements Service via iptables rules (or IPVS in production)
 ---
-# Backend API Service (internal ClusterIP)
 apiVersion: v1
 kind: Service
 metadata:
@@ -20,7 +8,6 @@ metadata:
     app: backend
     tier: api
   annotations:
-    # Prometheus scraping via Service (alternative to pod annotations)
     prometheus.io/scrape: "true"
 spec:
   type: ClusterIP
@@ -33,7 +20,6 @@ spec:
       protocol: TCP
 
 ---
-# Gateway Service (NodePort for local development, LoadBalancer for prod)
 apiVersion: v1
 kind: Service
 metadata:
@@ -55,14 +41,12 @@ spec:
       port: 443
       targetPort: 3001
       protocol: TCP
-  # Session affinity: route same client to same pod (for stateful connections)
   sessionAffinity: ClientIP
   sessionAffinityConfig:
     clientIP:
-      timeoutSeconds: 10800  # 3 hours
+      timeoutSeconds: 10800
 
 ---
-# Frontend Service
 apiVersion: v1
 kind: Service
 metadata:
@@ -75,10 +59,9 @@ spec:
   ports:
     - name: http
       port: 80
-      targetPort: 80
+      targetPort: 8080
 
 ---
-# MongoDB Service (headless for StatefulSet — each pod gets DNS entry)
 apiVersion: v1
 kind: Service
 metadata:
@@ -88,7 +71,7 @@ metadata:
     app: mongodb
 spec:
   type: ClusterIP
-  clusterIP: None  # Headless service — enables direct pod DNS resolution
+  clusterIP: None
   selector:
     app: mongodb
   ports:
@@ -97,7 +80,6 @@ spec:
       targetPort: 27017
 
 ---
-# Redis Service
 apiVersion: v1
 kind: Service
 metadata:
@@ -113,7 +95,6 @@ spec:
       targetPort: 6379
 
 ---
-# Neo4j Service
 apiVersion: v1
 kind: Service
 metadata:

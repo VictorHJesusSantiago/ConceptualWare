@@ -1,18 +1,4 @@
-# Concept #22 — Kubernetes: StatefulSet
-#
-# StatefulSet vs Deployment:
-#   Deployment:   pods are interchangeable, random names (backend-xyz, backend-abc)
-#   StatefulSet:  pods have stable identities (mongodb-0, mongodb-1, mongodb-2)
-#                 stable network names, ordered creation/deletion
-#
-# Use StatefulSet for: databases, message queues, distributed consensus systems
-# Each pod gets:
-#   - Stable hostname: <name>-<ordinal>.<service>.<namespace>.svc.cluster.local
-#   - Stable persistent storage (PVC bound to specific pod ordinal)
-#   - Ordered startup: pod N only starts after pod N-1 is Ready
-#   - Ordered deletion: reverse order (N-1 before N-2)
 ---
-# MongoDB ReplicaSet via StatefulSet
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -21,17 +7,15 @@ metadata:
   labels:
     app: mongodb
 spec:
-  serviceName: mongodb-service  # must match headless service name
-  replicas: 3                   # 3-node replica set (1 primary, 2 secondaries)
+  serviceName: mongodb-service
+  replicas: 3
 
   selector:
     matchLabels:
       app: mongodb
 
-  # Ordered pod management (default) — ensures RS is initialized correctly
   podManagementPolicy: OrderedReady
 
-  # Preserve data on scale-down (do NOT delete PVCs automatically)
   persistentVolumeClaimRetentionPolicy:
     whenDeleted: Retain
     whenScaled: Retain
@@ -51,7 +35,6 @@ spec:
             - bash
             - -c
             - |
-              # Initialize replica set on first pod (mongodb-0)
               if [[ "${HOSTNAME}" == "mongodb-0" ]]; then
                 sleep 10
                 mongosh --host localhost:27017 --eval "
@@ -110,14 +93,11 @@ spec:
             - name: mongodb-config
               mountPath: /data/configdb
 
-  # VolumeClaimTemplates: automatically creates PVC for each pod replica
-  # mongodb-0 → PVC mongodb-data-mongodb-0
-  # mongodb-1 → PVC mongodb-data-mongodb-1
   volumeClaimTemplates:
     - metadata:
         name: mongodb-data
       spec:
-        accessModes: [ReadWriteOnce]  # single pod read-write
+        accessModes: [ReadWriteOnce]
         storageClassName: "gp3"
         resources:
           requests:
@@ -133,7 +113,6 @@ spec:
             storage: 1Gi
 
 ---
-# Redis StatefulSet (for persistent Redis with AOF)
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -143,7 +122,7 @@ metadata:
     app: redis
 spec:
   serviceName: redis-service
-  replicas: 1  # single instance; for HA use Redis Sentinel or Redis Cluster
+  replicas: 1
 
   selector:
     matchLabels:
@@ -160,13 +139,13 @@ spec:
           image: redis:7.2-alpine
           args:
             - "--appendonly"
-            - "yes"                # Append-Only File for durability
+            - "yes"
             - "--appendfsync"
-            - "everysec"           # fsync every second (balance perf/durability)
+            - "everysec"
             - "--maxmemory"
             - "512mb"
             - "--maxmemory-policy"
-            - "allkeys-lru"        # Evict least recently used when full
+            - "allkeys-lru"
           ports:
             - containerPort: 6379
               name: redis
