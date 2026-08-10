@@ -1,10 +1,5 @@
 import React from 'react';
 
-/**
- * Concept #26 — Diff View: compara complexidade Big-O (ou qualquer par de
- * métricas) antes/depois de uma otimização, lado a lado.
- */
-
 interface ComplexityDiffProps {
   label: string;
   before: { time: string; space: string; n?: number; operations?: number };
