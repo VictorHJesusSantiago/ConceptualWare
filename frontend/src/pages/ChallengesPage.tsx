@@ -2,12 +2,6 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/index.js';
 
-/**
- * Concept #19 — Testing: TDD challenges, test cases, Given-When-Then
- * Concept #5  — Algorithms: categorized coding challenges
- * Concept #6  — React: interactive challenge UI
- */
-
 type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT';
 
 interface Challenge {
@@ -22,16 +16,36 @@ interface Challenge {
 }
 
 const MOCK_CHALLENGES: Challenge[] = [
-  { id: '1', title: 'Two Sum',               difficulty: 'EASY',   category: 'DATA_STRUCTURES', solved: true,  acceptanceRate: 49, tags: ['hash-table', 'array'] },
-  { id: '2', title: 'Valid Parentheses',      difficulty: 'EASY',   category: 'DATA_STRUCTURES', solved: true,  acceptanceRate: 64, tags: ['stack', 'string'] },
-  { id: '3', title: 'Merge Intervals',        difficulty: 'MEDIUM', category: 'SORTING',         solved: false, acceptanceRate: 41, tags: ['sorting', 'greedy'] },
-  { id: '4', title: 'LRU Cache',              difficulty: 'MEDIUM', category: 'DATA_STRUCTURES', solved: false, acceptanceRate: 38, tags: ['design', 'linked-list'] },
-  { id: '5', title: 'Word Search',            difficulty: 'MEDIUM', category: 'GRAPH',           solved: false, acceptanceRate: 37, tags: ['backtracking', 'dfs'] },
-  { id: '6', title: 'Coin Change',            difficulty: 'MEDIUM', category: 'DYNAMIC_PROGRAMMING', solved: false, acceptanceRate: 41, tags: ['dp', 'bfs'] },
-  { id: '7', title: 'Trapping Rain Water',    difficulty: 'HARD',   category: 'ALGORITHMS',      solved: false, acceptanceRate: 57, tags: ['stack', 'dp', 'two-pointers'] },
-  { id: '8', title: 'N-Queens',               difficulty: 'HARD',   category: 'BACKTRACKING',    solved: false, acceptanceRate: 64, tags: ['backtracking'] },
-  { id: '9', title: 'Serialize/Deserialize BST', difficulty: 'HARD', category: 'DATA_STRUCTURES', solved: false, acceptanceRate: 55, tags: ['tree', 'design'] },
-  { id: '10', title: 'Edit Distance',         difficulty: 'MEDIUM', category: 'DYNAMIC_PROGRAMMING', solved: false, acceptanceRate: 50, tags: ['dp', 'string'] },
+  { id: '1', title: 'Two Sum',
+    description: 'Dado um array de inteiros e um alvo, retorne os índices dos dois números que somam o alvo.',
+    difficulty: 'EASY',   category: 'DATA_STRUCTURES', solved: true,  acceptanceRate: 49, tags: ['hash-table', 'array'] },
+  { id: '2', title: 'Valid Parentheses',
+    description: 'Determine se uma string contendo apenas (), [] e {} está corretamente balanceada.',
+    difficulty: 'EASY',   category: 'DATA_STRUCTURES', solved: true,  acceptanceRate: 64, tags: ['stack', 'string'] },
+  { id: '3', title: 'Merge Intervals',
+    description: 'Dada uma coleção de intervalos, funda todos os que se sobrepõem.',
+    difficulty: 'MEDIUM', category: 'SORTING',         solved: false, acceptanceRate: 41, tags: ['sorting', 'greedy'] },
+  { id: '4', title: 'LRU Cache',
+    description: 'Projete uma estrutura de cache com política Least Recently Used e get/put em O(1).',
+    difficulty: 'MEDIUM', category: 'DATA_STRUCTURES', solved: false, acceptanceRate: 38, tags: ['design', 'linked-list'] },
+  { id: '5', title: 'Word Search',
+    description: 'Dada uma matriz de caracteres e uma palavra, verifique se a palavra existe na grade.',
+    difficulty: 'MEDIUM', category: 'GRAPH',           solved: false, acceptanceRate: 37, tags: ['backtracking', 'dfs'] },
+  { id: '6', title: 'Coin Change',
+    description: 'Dado um conjunto de moedas e um valor, retorne o menor número de moedas que o compõe.',
+    difficulty: 'MEDIUM', category: 'DYNAMIC_PROGRAMMING', solved: false, acceptanceRate: 41, tags: ['dp', 'bfs'] },
+  { id: '7', title: 'Trapping Rain Water',
+    description: 'Dado um mapa de elevação, calcule quanta água da chuva fica retida entre as barras.',
+    difficulty: 'HARD',   category: 'ALGORITHMS',      solved: false, acceptanceRate: 57, tags: ['stack', 'dp', 'two-pointers'] },
+  { id: '8', title: 'N-Queens',
+    description: 'Posicione N rainhas em um tabuleiro N×N de modo que nenhuma ataque outra.',
+    difficulty: 'HARD',   category: 'BACKTRACKING',    solved: false, acceptanceRate: 64, tags: ['backtracking'] },
+  { id: '9', title: 'Serialize/Deserialize BST',
+    description: 'Projete algoritmos para serializar uma árvore binária de busca e reconstruí-la.',
+    difficulty: 'HARD', category: 'DATA_STRUCTURES', solved: false, acceptanceRate: 55, tags: ['tree', 'design'] },
+  { id: '10', title: 'Edit Distance',
+    description: 'Calcule o número mínimo de operações para transformar uma palavra em outra.',
+    difficulty: 'MEDIUM', category: 'DYNAMIC_PROGRAMMING', solved: false, acceptanceRate: 50, tags: ['dp', 'string'] },
 ];
 
 const diffColor: Record<Difficulty, string> = {
@@ -71,7 +85,7 @@ export default function ChallengesPage(): React.ReactElement {
           </div>
         </div>
 
-        {/* Progress bar */}
+        {}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
           <div className="flex justify-between text-sm mb-2">
             <span className="text-gray-400">Overall progress</span>
@@ -85,7 +99,7 @@ export default function ChallengesPage(): React.ReactElement {
           </div>
         </div>
 
-        {/* Filters */}
+        {}
         <div className="flex flex-wrap gap-3 items-center">
           <input
             type="text"
@@ -111,14 +125,14 @@ export default function ChallengesPage(): React.ReactElement {
           </div>
         </div>
 
-        {/* Challenge list */}
+        {}
         <div className="space-y-2">
           {filtered.map((ch, idx) => (
             <div
               key={ch.id}
               className="bg-gray-900 border border-gray-800 hover:border-gray-700 rounded-xl p-4 flex items-start gap-4 transition-colors cursor-pointer"
             >
-              {/* Status */}
+              {}
               <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${
                 ch.solved
                   ? 'bg-green-500 border-green-500'
@@ -127,7 +141,7 @@ export default function ChallengesPage(): React.ReactElement {
                 {ch.solved && <span className="text-white text-xs">✓</span>}
               </div>
 
-              {/* Content */}
+              {}
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-sm font-medium text-white">

@@ -1,13 +1,5 @@
 import React, { useState } from 'react';
 
-/**
- * Concept #23 — Metodologia: learning paths, concept dependencies
- * Concept #6  — React: rendering complex UI, composition
- * Concept #30 — AI/ML concepts displayed in a concept map
- *
- * Renders an interactive map of all 30 concept categories and their relationships.
- */
-
 interface ConceptCategory {
   id: number;
   name: string;
@@ -107,7 +99,7 @@ export default function ConceptMapPage(): React.ReactElement {
         </div>
 
         <div className="flex gap-6">
-          {/* Grid */}
+          {}
           <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {CATEGORIES.map(cat => (
               <CategoryCard
@@ -119,7 +111,7 @@ export default function ConceptMapPage(): React.ReactElement {
             ))}
           </div>
 
-          {/* Detail panel */}
+          {}
           {selected && (
             <div className="w-72 flex-shrink-0">
               <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 sticky top-6 space-y-4">
