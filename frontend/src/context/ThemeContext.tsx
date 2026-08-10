@@ -1,11 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 
-/**
- * Concept #6  — Context API (state compartilhado sem prop-drilling)
- * Concept #13 — Design tokens: tema claro/escuro via CSS custom properties
- *   + classe `.dark` no <html> (Tailwind darkMode: 'class', já configurado).
- */
-
 type Theme = 'dark' | 'light';
 
 interface ThemeContextValue {

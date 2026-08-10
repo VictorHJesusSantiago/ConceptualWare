@@ -1,11 +1,5 @@
 import React, { useMemo } from 'react';
 
-/**
- * Concept #4/#5 — Visualização de Grafo: layout circular simples via SVG,
- * sem biblioteca de gráficos pesada (Concept #26 — bundle size).
- * Aceita destaque de componentes (ex.: SCC coloridos por grupo).
- */
-
 export interface GraphEdgeInput {
   from: number;
   to: number;
@@ -15,7 +9,6 @@ export interface GraphEdgeInput {
 interface GraphVisualizerProps {
   vertices: number;
   edges: GraphEdgeInput[];
-  /** Cada sub-array é um grupo (ex.: componente fortemente conexo) — cores diferentes. */
   components?: number[][];
   size?: number;
 }
