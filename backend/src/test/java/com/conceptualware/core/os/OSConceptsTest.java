@@ -5,15 +5,8 @@ import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
 
-/**
- * Concept #17 — OS & Concurrency: Process Scheduling, Memory Management,
- *               File System, Unix Signals, Cgroups/Namespaces
- * Concept #19 — TDD: property-based invariants, edge cases
- */
 @DisplayName("Category 17 — OS Concepts: Complete Test Suite")
 class OSConceptsTest {
-
-    // ── Process Scheduling ────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Process Scheduling Algorithms")
@@ -41,7 +34,6 @@ class OSConceptsTest {
         void fcfsArrivalOrder() {
             var stats = ProcessScheduler.fcfs(testProcesses());
             var results = stats.results();
-            // Each process finishes after the previous
             for (int i = 1; i < results.size(); i++) {
                 assertThat(results.get(i).startTime())
                     .isGreaterThanOrEqualTo(results.get(i - 1).finishTime());
@@ -70,7 +62,6 @@ class OSConceptsTest {
             var procs = testProcesses();
             var sjf   = ProcessScheduler.sjf(procs);
             var fcfs  = ProcessScheduler.fcfs(procs);
-            // SJF minimizes average waiting time
             assertThat(sjf.avgWaitingTime()).isLessThanOrEqualTo(fcfs.avgWaitingTime() + 0.001);
         }
 
@@ -79,7 +70,6 @@ class OSConceptsTest {
         void srtfCompletes() {
             var stats = ProcessScheduler.srtf(testProcesses());
             assertThat(stats.results()).hasSize(4);
-            // Turnaround = finish - arrival ≥ burst time
             stats.results().forEach(r ->
                 assertThat(r.turnaroundTime()).isGreaterThanOrEqualTo(0));
         }
@@ -87,13 +77,11 @@ class OSConceptsTest {
         @Test
         @DisplayName("Priority scheduling — higher priority (lower number) runs first when tied")
         void priorityScheduling() {
-            // P2 has priority 1 (highest), so should run first among those arrived
             List<ProcessScheduler.Process> procs = List.of(
                 new ProcessScheduler.Process(1, 0, 5, 3),
-                new ProcessScheduler.Process(2, 0, 3, 1)  // higher priority
+                new ProcessScheduler.Process(2, 0, 3, 1)
             );
             var stats = ProcessScheduler.priorityScheduling(procs);
-            // P2 (priority 1) should start first
             var first = stats.results().stream().min(Comparator.comparingInt(ProcessScheduler.ScheduleResult::startTime)).orElseThrow();
             assertThat(first.processId()).isEqualTo(2);
         }
@@ -111,12 +99,10 @@ class OSConceptsTest {
         void turnaroundInvariant() {
             var fcfs = ProcessScheduler.fcfs(testProcesses());
             fcfs.results().forEach(r ->
-                assertThat(r.turnaroundTime()).isEqualTo(r.finishTime() - /* arrival via waitingTime */ (r.startTime() - r.waitingTime()))
+                assertThat(r.turnaroundTime()).isEqualTo(r.finishTime() -  (r.startTime() - r.waitingTime()))
             );
         }
     }
-
-    // ── Memory Simulator ──────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Memory Management — Paging & Allocation")
@@ -126,7 +112,7 @@ class OSConceptsTest {
         @DisplayName("PageTable: translates virtual address to physical")
         void pageTableTranslate() {
             MemorySimulator.PageTable pt = new MemorySimulator.PageTable(4096);
-            int physical = pt.translate(0); // page 0, offset 0
+            int physical = pt.translate(0);
             assertThat(physical).isGreaterThanOrEqualTo(0);
         }
 
@@ -136,7 +122,6 @@ class OSConceptsTest {
             int[] pages = {1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5};
             int faults3 = MemorySimulator.fifoPageFaults(pages, 3);
             int faults4 = MemorySimulator.fifoPageFaults(pages, 4);
-            // Belady's anomaly can make this non-monotone, but generally holds
             assertThat(faults3).isGreaterThan(0);
             assertThat(faults4).isGreaterThan(0);
         }
@@ -147,8 +132,7 @@ class OSConceptsTest {
             int[] pages = {1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5};
             int fifo = MemorySimulator.fifoPageFaults(pages, 3);
             int lru  = MemorySimulator.lruPageFaults(pages, 3);
-            // LRU is generally better than FIFO (though not strictly always)
-            assertThat(lru).isLessThanOrEqualTo(fifo + 2); // within 2
+            assertThat(lru).isLessThanOrEqualTo(fifo + 2);
         }
 
         @Test
@@ -198,11 +182,9 @@ class OSConceptsTest {
         @DisplayName("Best Fit leaves smallest possible fragment")
         void bestFitMinFragment() {
             MemorySimulator.MemoryAllocator alloc = new MemorySimulator.MemoryAllocator(1000);
-            alloc.firstFit(300); // use first 300
-            alloc.firstFit(100); // use next 100 (addresses 300-399)
-            // free second block
+            alloc.firstFit(300);
+            alloc.firstFit(100);
             alloc.free(300);
-            // bestFit for 80 bytes should pick the 100-byte hole (smallest fitting)
             Optional<Integer> addr = alloc.bestFit(80);
             assertThat(addr).isPresent();
             assertThat(alloc.fragmentation()).isLessThan(1000);
@@ -216,9 +198,8 @@ class OSConceptsTest {
             var a2 = alloc.firstFit(100);
             alloc.free(a1.get());
             alloc.free(a2.get());
-            // After coalescing, should have one large free block
             long freeBlocks = alloc.getBlocks().stream().filter(MemorySimulator.MemoryBlock::free).count();
-            assertThat(freeBlocks).isLessThanOrEqualTo(2); // merged or adjacent
+            assertThat(freeBlocks).isLessThanOrEqualTo(2);
         }
 
         @Test
@@ -228,8 +209,6 @@ class OSConceptsTest {
             assertThat(alloc.firstFit(200)).isEmpty();
         }
     }
-
-    // ── Process Info ─────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("Unix Process Management")
@@ -263,11 +242,8 @@ class OSConceptsTest {
         void cgroupLimits() {
             var limits = UnixSignalHandler.CgroupLimits.readFromSystem();
             assertThat(limits).isNotNull();
-            // On non-Linux: values are -1 or defaults
         }
     }
-
-    // ── File System ───────────────────────────────────────────────────────────
 
     @Nested
     @DisplayName("File System Operations")
@@ -308,7 +284,7 @@ class OSConceptsTest {
             java.nio.file.Files.createFile(tmpDir.resolve("file.txt"));
             try {
                 var files = FileSystemOps.walkDirectory(tmpDir, 1);
-                assertThat(files).hasSize(2); // dir itself + file
+                assertThat(files).hasSize(2);
             } finally {
                 java.nio.file.Files.walk(tmpDir).sorted(Comparator.reverseOrder())
                     .forEach(p -> { try { java.nio.file.Files.delete(p); } catch (Exception ignored) {} });
@@ -340,7 +316,7 @@ class OSConceptsTest {
             assertThat(inode.inodeNumber()).isEqualTo(42);
             assertThat(inode.name()).isEqualTo("myfile.txt");
             assertThat(inode.size()).isEqualTo(8192);
-            assertThat(inode.directBlocks()).hasSize(2); // 8192 / 4096 = 2 blocks
+            assertThat(inode.directBlocks()).hasSize(2);
             assertThat(inode.linkCount()).isEqualTo(1);
         }
     }
