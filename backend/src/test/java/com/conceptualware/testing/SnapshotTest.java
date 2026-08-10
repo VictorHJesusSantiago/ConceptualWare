@@ -12,18 +12,6 @@ import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
 
-/**
- * Concept #19 — Snapshot Testing:
- *   On first run, the test CREATES the snapshot.
- *   On subsequent runs, it COMPARES actual output to the snapshot.
- *   If output changes, the test FAILS with a clear diff — the developer
- *   must explicitly approve the change by deleting/updating the snapshot.
- *
- *   This is the pattern used by Jest (frontend) and ApprovalTests (Java).
- *   Here we implement the pattern manually so the concept is fully demonstrated.
- *
- * DELETE SNAPSHOT FILES to force regeneration (equivalent to jest --updateSnapshot).
- */
 @DisplayName("Snapshot Tests — Output Stabilization")
 class SnapshotTest {
 
@@ -36,8 +24,6 @@ class SnapshotTest {
     static void ensureSnapshotDir() throws IOException {
         Files.createDirectories(SNAPSHOT_DIR);
     }
-
-    // ── §1  Snapshot: algorithm execution result ──────────────────────────────
 
     @Test
     @DisplayName("Bubble sort result snapshot")
@@ -56,8 +42,6 @@ class SnapshotTest {
         assertMatchesSnapshot("bubble-sort-result.json", snapshot);
     }
 
-    // ── §2  Snapshot: DP results table ────────────────────────────────────────
-
     @Test
     @DisplayName("Fibonacci sequence snapshot (indices 0-15)")
     void fibonacciSnapshotTable() throws Exception {
@@ -74,8 +58,6 @@ class SnapshotTest {
         assertMatchesSnapshot("fibonacci-table.json", snapshot);
     }
 
-    // ── §3  Snapshot: N-Queens solution count ─────────────────────────────────
-
     @Test
     @DisplayName("N-Queens solution counts snapshot (n=1..8)")
     void nQueensCountSnapshot() throws Exception {
@@ -85,8 +67,6 @@ class SnapshotTest {
         }
         assertMatchesSnapshot("n-queens-counts.json", snapshot);
     }
-
-    // ── §4  Snapshot: complexity table ────────────────────────────────────────
 
     @Test
     @DisplayName("Sorting complexity table snapshot")
@@ -98,14 +78,11 @@ class SnapshotTest {
         assertMatchesSnapshot("complexity-table.json", snapshot);
     }
 
-    // ── Snapshot engine ───────────────────────────────────────────────────────
-
     private void assertMatchesSnapshot(String filename, Object actual) throws IOException {
         Path snapshotFile = SNAPSHOT_DIR.resolve(filename);
         String actualJson = MAPPER.writeValueAsString(actual);
 
         if (!Files.exists(snapshotFile)) {
-            // First run: create snapshot and pass
             Files.writeString(snapshotFile, actualJson);
             return;
         }

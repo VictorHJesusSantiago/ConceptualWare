@@ -11,17 +11,6 @@ import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
 
-/**
- * Concept #19 — Golden File Testing:
- *   A golden file (also: "approval test" or "snapshot file") stores the
- *   expected output of a complex function in a file. The test compares
- *   actual output against the file. If output changes, the diff is obvious.
- *
- *   Used for: algorithm output tables, serialized data structures,
- *   complexity reports, HTML/JSON output that must not regress.
- *
- * UPDATE MODE: set system property -DupdateGoldenFiles=true to regenerate.
- */
 @DisplayName("Golden File Tests — Output Regression Prevention")
 class GoldenFileTest {
 
@@ -32,8 +21,6 @@ class GoldenFileTest {
     static void ensureGoldenDir() throws IOException {
         Files.createDirectories(GOLDEN_DIR);
     }
-
-    // ── §1  Sorting complexity table ─────────────────────────────────────────
 
     @Test
     @DisplayName("Complexity table output matches golden file")
@@ -57,8 +44,6 @@ class GoldenFileTest {
         return sb.toString();
     }
 
-    // ── §2  Fibonacci sequence ────────────────────────────────────────────────
-
     @Test
     @DisplayName("Fibonacci(0..20) sequence matches golden file")
     void fibonacciSequenceMatchesGolden() throws IOException {
@@ -69,8 +54,6 @@ class GoldenFileTest {
         assertMatchesGolden("fibonacci-sequence.csv", sb.toString());
     }
 
-    // ── §3  Math engine: prime sieve output ──────────────────────────────────
-
     @Test
     @DisplayName("Sieve of Eratosthenes primes up to 100 match golden file")
     void primesSieveMatchesGolden() throws IOException {
@@ -79,8 +62,6 @@ class GoldenFileTest {
         String actual = "Primes up to 100:\n" + primes.toString() + "\nCount: " + primes.size() + "\n";
         assertMatchesGolden("sieve-100.txt", actual);
     }
-
-    // ── §4  Sorting output on fixed dataset ───────────────────────────────────
 
     @Test
     @DisplayName("Merge sort of fixed input matches golden file")
@@ -92,15 +73,12 @@ class GoldenFileTest {
         assertMatchesGolden("merge-sort-fixed.txt", actual);
     }
 
-    // ── Golden file assertion engine ─────────────────────────────────────────
-
     private void assertMatchesGolden(String filename, String actual) throws IOException {
         Path goldenFile = GOLDEN_DIR.resolve(filename);
 
         if (UPDATE || !Files.exists(goldenFile)) {
             Files.writeString(goldenFile, actual);
             if (!UPDATE) {
-                // First run: golden file created, test passes
                 return;
             }
         }
