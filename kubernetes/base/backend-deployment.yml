@@ -1,15 +1,3 @@
-# Concept #22 — Kubernetes: Deployment
-#
-# Deployment manages a ReplicaSet which manages Pods.
-# Key features:
-#   - Desired state declaration (replicas: 3)
-#   - Rolling update strategy (max 1 unavailable, max 1 surge)
-#   - Automatic restart on crash (restartPolicy: Always)
-#   - Resource limits prevent noisy-neighbor problems
-#   - Liveness/Readiness probes for health-based routing
-#   - Pod Disruption Budget ensures availability during node maintenance
-#
-# Deployment → ReplicaSet → Pod (3 copies) → Container
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -31,22 +19,19 @@ spec:
     matchLabels:
       app: backend
 
-  # Rolling update: no downtime
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 1   # at most 1 pod unavailable during update
-      maxSurge: 1         # at most 1 extra pod during update
+      maxUnavailable: 1
+      maxSurge: 1
 
   template:
     metadata:
       labels:
         app: backend
         tier: api
-        # Istio sidecar injection label
         sidecar.istio.io/inject: "true"
       annotations:
-        # Prometheus scraping
         prometheus.io/scrape: "true"
         prometheus.io/port: "8080"
         prometheus.io/path: "/actuator/prometheus"
@@ -54,7 +39,6 @@ spec:
     spec:
       serviceAccountName: conceptualware-sa
 
-      # Prefer scheduling pods on different nodes (soft anti-affinity)
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -67,7 +51,6 @@ spec:
                       values: [backend]
                 topologyKey: kubernetes.io/hostname
 
-      # Init container: wait for MongoDB to be ready
       initContainers:
         - name: wait-for-mongo
           image: busybox:1.35
@@ -85,25 +68,20 @@ spec:
               name: http
               protocol: TCP
 
-          # Inject config from ConfigMap and Secrets
           envFrom:
             - configMapRef:
                 name: conceptualware-config
             - secretRef:
                 name: conceptualware-secrets
 
-          # Resource requests (scheduling) and limits (enforcement)
-          # Requests: guaranteed minimum. Limits: hard maximum.
           resources:
             requests:
-              cpu: "250m"       # 0.25 vCPU
+              cpu: "250m"
               memory: "512Mi"
             limits:
-              cpu: "1000m"      # 1 vCPU
+              cpu: "1000m"
               memory: "1Gi"
 
-          # Readiness probe: stop sending traffic to pod if it fails
-          # Use this for startup/dependency checks
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
@@ -113,8 +91,6 @@ spec:
             failureThreshold: 3
             successThreshold: 1
 
-          # Liveness probe: restart pod if it's unhealthy
-          # Use this for deadlock detection
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -123,7 +99,6 @@ spec:
             periodSeconds: 20
             failureThreshold: 3
 
-          # Startup probe: gives slow-starting containers time to initialize
           startupProbe:
             httpGet:
               path: /actuator/health
@@ -131,13 +106,11 @@ spec:
             failureThreshold: 30
             periodSeconds: 10
 
-          # Graceful shutdown: allow in-flight requests to complete
           lifecycle:
             preStop:
               exec:
                 command: ["/bin/sh", "-c", "sleep 15"]
 
-          # Security hardening
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -152,11 +125,9 @@ spec:
             - name: logs
               mountPath: /app/logs
 
-      # ImagePullSecrets for private registry
       imagePullSecrets:
         - name: registry-credentials
 
-      # Grace period for shutdown (should be > preStop sleep + request timeout)
       terminationGracePeriodSeconds: 60
 
       volumes:
@@ -166,15 +137,13 @@ spec:
           emptyDir: {}
 
 ---
-# Concept #22 — Pod Disruption Budget
-# Ensures minimum availability during voluntary disruptions (node drain, upgrades)
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: backend-pdb
   namespace: conceptualware
 spec:
-  minAvailable: 2    # at least 2 pods must be running
+  minAvailable: 2
   selector:
     matchLabels:
       app: backend
