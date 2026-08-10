@@ -5,12 +5,6 @@ import { useAuthStore, useAlgorithmStore } from '../store/index.js';
 import { userApi, algorithmApi } from '../services/api.js';
 import type { Algorithm } from '../types/index.js';
 
-/**
- * Concept #6  — React: composition, hooks, conditional rendering
- * Concept #26 — Performance: react-query cache, memoized selectors
- * Concept #27 — Observability: display metrics (streak, points, skill level)
- */
-
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
@@ -53,8 +47,8 @@ export default function Dashboard(): React.ReactElement {
   });
 
   const { data: featured } = useQuery({
-    queryKey: ['algorithms', { page: 1, pageSize: 5 }],
-    queryFn: () => algorithmApi.list({ page: 1, pageSize: 5 }),
+    queryKey: ['algorithms', { page: 1, size: 5 }],
+    queryFn: () => algorithmApi.list({ page: 1, size: 5 }),
     staleTime: 300_000,
   });
 
@@ -67,7 +61,7 @@ export default function Dashboard(): React.ReactElement {
 
   return (
     <div className="min-h-screen bg-gray-950 text-white">
-      {/* Header */}
+      {}
       <div className="border-b border-gray-800 px-6 py-5">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div>
@@ -86,13 +80,13 @@ export default function Dashboard(): React.ReactElement {
       </div>
 
       <div className="max-w-6xl mx-auto px-6 py-6 space-y-6">
-        {/* Stats */}
+        {}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {stats.map(s => <StatCard key={s.label} {...s} />)}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Featured Algorithms */}
+          {}
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-white">Algorithms</h2>
@@ -108,7 +102,7 @@ export default function Dashboard(): React.ReactElement {
             </div>
           </div>
 
-          {/* Recently Viewed */}
+          {}
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
             <h2 className="font-semibold text-white mb-4">Recently Viewed</h2>
             {recentlyViewed.length > 0 ? (
@@ -135,7 +129,7 @@ export default function Dashboard(): React.ReactElement {
           </div>
         </div>
 
-        {/* Concept Categories quick access */}
+        {}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <h2 className="font-semibold text-white mb-4">Concept Categories</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">

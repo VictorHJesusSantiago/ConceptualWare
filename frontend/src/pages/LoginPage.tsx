@@ -2,10 +2,6 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/index.js';
 
-/**
- * Concept #21 — Security: form validation, credential handling
- * Concept #18 — Async: async/await with loading/error states
- */
 export default function LoginPage(): React.ReactElement {
   const navigate = useNavigate();
   const location = useLocation();
@@ -30,14 +26,13 @@ export default function LoginPage(): React.ReactElement {
       await login(email.trim().toLowerCase(), password);
       navigate(from, { replace: true });
     } catch {
-      // error is in store
     }
   };
 
   return (
     <div className="min-h-screen bg-gray-950 flex items-center justify-center px-4">
       <div className="w-full max-w-md">
-        {/* Logo */}
+        {}
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-white">ConceptualWare</h1>
           <p className="text-gray-400 mt-1 text-sm">Developer Intelligence Platform</p>
