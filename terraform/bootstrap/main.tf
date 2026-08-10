@@ -1,18 +1,3 @@
-# Concept #22 — Terraform Bootstrap
-#
-# Before using the main Terraform configuration (which stores state in S3),
-# the S3 bucket and DynamoDB table must first be created.
-# This bootstrap configuration creates those resources using LOCAL state.
-#
-# IMPORTANT: Run this ONCE before running main Terraform:
-#   cd terraform/bootstrap && terraform init && terraform apply
-#
-# After applying, copy the outputs into terraform/main.tf backend block.
-# Then run: cd ../.. && terraform init -reconfigure
-#
-# Terraform state for the bootstrap itself is stored locally (terraform.tfstate).
-# Commit it to a PRIVATE repo or store securely — it tracks the backend resources.
-
 terraform {
   required_version = ">= 1.6.0"
   required_providers {
@@ -21,7 +6,6 @@ terraform {
       version = "~> 5.0"
     }
   }
-  # Bootstrap uses LOCAL state (no S3 backend yet — chicken-and-egg problem)
 }
 
 provider "aws" {
@@ -43,13 +27,10 @@ variable "environment" {
   default     = "shared"
 }
 
-# ── S3 bucket for Terraform state ────────────────────────────────────────────
-
 resource "aws_s3_bucket" "terraform_state" {
   bucket = "${var.project}-terraform-state-${data.aws_caller_identity.current.account_id}"
 
   lifecycle {
-    # Prevent accidental deletion — state loss = infrastructure drift
     prevent_destroy = true
   }
 
@@ -61,7 +42,6 @@ resource "aws_s3_bucket" "terraform_state" {
   }
 }
 
-# Versioning: every state write creates a new version (point-in-time recovery)
 resource "aws_s3_bucket_versioning" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -70,7 +50,6 @@ resource "aws_s3_bucket_versioning" "terraform_state" {
   }
 }
 
-# Server-side encryption at rest (KMS-managed)
 resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -81,7 +60,6 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state" 
   }
 }
 
-# Block all public access — state files contain secrets
 resource "aws_s3_bucket_public_access_block" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -91,14 +69,9 @@ resource "aws_s3_bucket_public_access_block" "terraform_state" {
   restrict_public_buckets = true
 }
 
-# ── DynamoDB table for state locking ─────────────────────────────────────────
-#
-# Prevents concurrent Terraform applies from corrupting state.
-# LockID is the lock key — only one Terraform process holds it at a time.
-
 resource "aws_dynamodb_table" "terraform_locks" {
   name         = "${var.project}-terraform-locks"
-  billing_mode = "PAY_PER_REQUEST"   # no capacity planning needed (rarely used)
+  billing_mode = "PAY_PER_REQUEST"
   hash_key     = "LockID"
 
   attribute {
@@ -117,10 +90,6 @@ resource "aws_dynamodb_table" "terraform_locks" {
     Environment = var.environment
   }
 }
-
-# ── IAM policy for Terraform operator role ────────────────────────────────────
-#
-# Least-privilege: only the permissions needed for Terraform to manage state.
 
 resource "aws_iam_policy" "terraform_state_access" {
   name        = "${var.project}-terraform-state-access"
@@ -159,8 +128,6 @@ resource "aws_iam_policy" "terraform_state_access" {
 }
 
 data "aws_caller_identity" "current" {}
-
-# ── Outputs — copy into main Terraform backend block ─────────────────────────
 
 output "state_bucket_name" {
   description = "S3 bucket name for Terraform state"

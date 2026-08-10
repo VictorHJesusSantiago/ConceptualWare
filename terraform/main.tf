@@ -1,28 +1,3 @@
-/**
- * Concept #22 — Infrastructure as Code (IaC): Terraform
- *
- * Terraform declaratively defines infrastructure (VPC, EKS, RDS, S3, IAM)
- * and manages its lifecycle (create, update, destroy).
- *
- * Key concepts:
- *   Provider:    plugin to manage a cloud (AWS, GCP, Azure, Kubernetes)
- *   Resource:    infrastructure object (aws_instance, aws_vpc, aws_eks_cluster)
- *   Data Source: read existing resources without managing them
- *   Variable:    input parameter to the configuration
- *   Output:      exported values after apply
- *   State:       terraform.tfstate tracks real-world resource state
- *   Module:      reusable configuration unit (like a function)
- *
- * Workflow:
- *   terraform init     — install providers, initialize backend
- *   terraform plan     — preview changes (no-op on real infra)
- *   terraform apply    — create/update resources
- *   terraform destroy  — delete all managed resources
- *   terraform import   — bring existing resources under Terraform management
- *
- * State backends: S3 + DynamoDB (locking), Terraform Cloud, GCS
- */
-
 terraform {
   required_version = ">= 1.6.0"
 
@@ -41,15 +16,13 @@ terraform {
     }
   }
 
-  # Remote state: S3 backend with DynamoDB locking
-  # Prevents concurrent terraform apply (state corruption)
   backend "s3" {
     bucket         = "conceptualware-terraform-state"
     key            = "prod/terraform.tfstate"
     region         = "us-east-1"
     encrypt        = true
     kms_key_id     = "alias/terraform-state"
-    dynamodb_table = "terraform-state-lock"  # locking table
+    dynamodb_table = "terraform-state-lock"
   }
 }
 
@@ -67,8 +40,6 @@ provider "aws" {
   }
 }
 
-# ── VPC ──────────────────────────────────────────────────────────────────────
-
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
   version = "~> 5.5"
@@ -80,19 +51,18 @@ module "vpc" {
   private_subnets = var.private_subnets
   public_subnets  = var.public_subnets
 
-  enable_nat_gateway   = true    # NAT for private subnet → internet
+  enable_nat_gateway   = true
   single_nat_gateway   = var.environment == "prod" ? false : true
   enable_dns_hostnames = true
   enable_dns_support   = true
 
-  # EKS requires specific subnet tags
   public_subnet_tags = {
     "kubernetes.io/cluster/${local.cluster_name}" = "shared"
-    "kubernetes.io/role/elb"                       = "1"     # public subnets for ALB
+    "kubernetes.io/role/elb"                       = "1"
   }
   private_subnet_tags = {
     "kubernetes.io/cluster/${local.cluster_name}" = "shared"
-    "kubernetes.io/role/internal-elb"              = "1"     # private subnets for internal ALB
+    "kubernetes.io/role/internal-elb"              = "1"
   }
 }
 
@@ -104,8 +74,6 @@ locals {
   cluster_name = "conceptualware-eks-${var.environment}"
 }
 
-# ── EKS Cluster ───────────────────────────────────────────────────────────────
-
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
   version = "~> 20.0"
@@ -116,19 +84,15 @@ module "eks" {
   vpc_id     = module.vpc.vpc_id
   subnet_ids = module.vpc.private_subnets
 
-  # Control plane access
-  cluster_endpoint_public_access  = false   # private endpoint only
+  cluster_endpoint_public_access  = false
   cluster_endpoint_private_access = true
 
-  # KMS encryption for secrets at rest
   cluster_encryption_config = {
     provider_key_arn = aws_kms_key.eks.arn
     resources        = ["secrets"]
   }
 
-  # Managed node groups
   eks_managed_node_groups = {
-    # General workloads
     general = {
       instance_types = ["m6i.xlarge"]
       min_size       = 2
@@ -143,7 +107,6 @@ module "eks" {
       }
     }
 
-    # Spot instances for batch/ML workloads (cost savings ~70%)
     spot = {
       capacity_type  = "SPOT"
       instance_types = ["m6i.2xlarge", "m6a.2xlarge", "m5.2xlarge"]
@@ -159,12 +122,11 @@ module "eks" {
       taints = [{
         key    = "spot"
         value  = "true"
-        effect = "NO_SCHEDULE"  # only pods that tolerate spot run here
+        effect = "NO_SCHEDULE"
       }]
     }
   }
 
-  # AWS add-ons
   cluster_addons = {
     coredns = {
       most_recent = true
@@ -182,8 +144,6 @@ module "eks" {
     }
   }
 }
-
-# ── RDS (PostgreSQL for analytics) ───────────────────────────────────────────
 
 resource "aws_db_subnet_group" "main" {
   name       = "conceptualware-${var.environment}"
@@ -203,18 +163,18 @@ resource "aws_db_instance" "analytics" {
 
   db_name  = "conceptualware"
   username = "admin"
-  password = random_password.rds.result  # auto-generated, stored in Secrets Manager
+  password = random_password.rds.result
 
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.rds.id]
 
-  multi_az               = var.environment == "prod"  # HA for prod
+  multi_az               = var.environment == "prod"
   backup_retention_period = 7
   backup_window           = "03:00-04:00"
   maintenance_window      = "sun:04:00-sun:05:00"
 
   performance_insights_enabled = true
-  monitoring_interval          = 60   # Enhanced Monitoring
+  monitoring_interval          = 60
 
   deletion_protection = var.environment == "prod"
 
@@ -245,8 +205,6 @@ resource "aws_secretsmanager_secret_version" "rds_password" {
   })
 }
 
-# ── S3 (Object Storage) ───────────────────────────────────────────────────────
-
 resource "aws_s3_bucket" "ml_models" {
   bucket = "conceptualware-ml-models-${var.environment}-${data.aws_caller_identity.current.account_id}"
 }
@@ -276,7 +234,6 @@ resource "aws_s3_bucket_public_access_block" "ml_models" {
   restrict_public_buckets = true
 }
 
-# Lifecycle policy: transition to cheaper storage tiers after time
 resource "aws_s3_bucket_lifecycle_configuration" "ml_models" {
   bucket = aws_s3_bucket.ml_models.id
   rule {
@@ -284,28 +241,23 @@ resource "aws_s3_bucket_lifecycle_configuration" "ml_models" {
     status = "Enabled"
     transition {
       days          = 30
-      storage_class = "STANDARD_IA"   # Infrequent Access after 30 days
+      storage_class = "STANDARD_IA"
     }
     transition {
       days          = 90
-      storage_class = "GLACIER"       # Archive after 90 days
+      storage_class = "GLACIER"
     }
     expiration {
-      days = 365  # delete after 1 year
+      days = 365
     }
   }
 }
-
-# ── KMS Keys ──────────────────────────────────────────────────────────────────
 
 resource "aws_kms_key" "eks"     { description = "EKS secrets encryption" }
 resource "aws_kms_key" "rds"     { description = "RDS storage encryption" }
 resource "aws_kms_key" "s3"      { description = "S3 bucket encryption" }
 resource "aws_kms_key" "secrets" { description = "Secrets Manager encryption" }
 
-# ── IAM ───────────────────────────────────────────────────────────────────────
-
-# IRSA (IAM Role for Service Accounts): gives Kubernetes pods AWS permissions
 module "vpc_cni_irsa" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
   version = "~> 5.33"
@@ -340,8 +292,6 @@ module "ebs_csi_irsa" {
 
 data "aws_caller_identity" "current" {}
 
-# ── Security Groups ────────────────────────────────────────────────────────────
-
 resource "aws_security_group" "rds" {
   name   = "conceptualware-rds-${var.environment}"
   vpc_id = module.vpc.vpc_id
@@ -350,7 +300,7 @@ resource "aws_security_group" "rds" {
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
-    security_groups = [module.eks.node_security_group_id]  # only EKS nodes
+    security_groups = [module.eks.node_security_group_id]
   }
 
   egress {
