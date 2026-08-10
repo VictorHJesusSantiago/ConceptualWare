@@ -1,20 +1,8 @@
-/**
- * Concept #12 — Circuit Breaker Pattern: protege o gateway contra um backend
- * degradado/indisponível, evitando esgotar conexões/threads com chamadas que
- * tendem a falhar (fail fast) e permitindo recuperação gradual.
- *
- * Implementação manual (sem lib externa), máquina de estados clássica:
- *   CLOSED  → chamadas passam normalmente; falhas são contadas.
- *   OPEN    → chamadas são rejeitadas imediatamente (fail fast) até o timeout.
- *   HALF_OPEN → após o timeout, permite UMA chamada de teste; sucesso fecha
- *               o circuito, falha reabre e reinicia o timeout.
- */
-
 export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
 export interface CircuitBreakerOptions {
-  failureThreshold: number;   // nº de falhas consecutivas para abrir o circuito
-  resetTimeoutMs: number;     // tempo em OPEN antes de tentar HALF_OPEN
+  failureThreshold: number;
+  resetTimeoutMs: number;
   name: string;
 }
 
@@ -77,8 +65,6 @@ export class CircuitBreaker {
     };
   }
 }
-
-// ── Registry — um breaker por dependência downstream (ex.: "backend") ──────
 
 const breakers = new Map<string, CircuitBreaker>();
 

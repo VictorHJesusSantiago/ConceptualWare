@@ -2,14 +2,6 @@ import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { v4 as uuid } from 'uuid';
 
-/**
- * Concept #2  — Estruturas de Controle: try/catch/finally, throw, hierarquia de exceções
- * Concept #7  — OOP: Hierarquia de exceções, classe base de erro
- * Concept #16 — HTTP: Status codes 4xx/5xx
- * Concept #29 — Clean Code: Tratamento adequado de erros
- */
-
-// Custom error hierarchy (Concept #7 — Herança, OOP)
 export class AppError extends Error {
   constructor(
     message: string,
@@ -47,7 +39,6 @@ export class ForbiddenError extends AppError {
   }
 }
 
-// 404 handler
 export function notFoundHandler(req: Request, res: Response): void {
   res.status(404).json({
     error: {
@@ -58,7 +49,6 @@ export function notFoundHandler(req: Request, res: Response): void {
   });
 }
 
-// Global error handler (Concept #2 — Captura de múltiplas exceções)
 export function errorHandler(
   error: unknown,
   _req: Request,
@@ -67,7 +57,6 @@ export function errorHandler(
 ): void {
   const requestId = uuid();
 
-  // Zod validation error
   if (error instanceof ZodError) {
     res.status(422).json({
       error: {
@@ -80,7 +69,6 @@ export function errorHandler(
     return;
   }
 
-  // Custom app errors
   if (error instanceof AppError) {
     res.status(error.statusCode).json({
       error: {
@@ -93,7 +81,6 @@ export function errorHandler(
     return;
   }
 
-  // Axios/upstream errors
   if (typeof error === 'object' && error !== null && 'response' in error) {
     const axiosError = error as { response?: { status?: number; data?: unknown } };
     const status = axiosError.response?.status ?? 502;
@@ -107,7 +94,6 @@ export function errorHandler(
     return;
   }
 
-  // Unknown error — 500
   console.error('Unhandled error:', error);
   res.status(500).json({
     error: {

@@ -1,16 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'crypto';
 
-/**
- * Concept #27 — Observabilidade: Correlation ID / Trace ID propagado
- * ponta a ponta (cliente → gateway → backend → resposta).
- *
- *   - Reaproveita X-Correlation-ID do cliente se presente (permite ao
- *     frontend correlacionar múltiplas chamadas de um mesmo fluxo).
- *   - Caso ausente, gera um novo UUID.
- *   - Anexa em req para uso por outros middlewares/rotas (proxy ao backend).
- *   - Devolve no header de resposta para debugging client-side.
- */
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
@@ -29,7 +19,6 @@ export function correlationId(req: Request, res: Response, next: NextFunction): 
   next();
 }
 
-/** Headers a propagar em toda chamada proxy ao backend — inclui correlation-id. */
 export function forwardedHeaders(req: Request): Record<string, string> {
   return {
     'X-Correlation-ID': req.correlationId,
