@@ -25,15 +25,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for OpenTelemetry concepts:
- * - Span creation, naming, kind, status
- * - Exception recording on spans
- * - Trace context propagation (W3C traceparent header injection/extraction)
- * - Metrics instruments (structural — InMemory exporter covers spans)
- *
- * Uses the OTel SDK's in-memory exporter so tests run without a real collector.
- */
 @DisplayName("OpenTelemetry Instrumentation")
 class OpenTelemetryServiceTest {
 
@@ -51,10 +42,6 @@ class OpenTelemetryServiceTest {
             .addSpanProcessor(SimpleSpanProcessor.create(spanExporter))
             .build();
 
-        // Propagador W3C precisa ser configurado explicitamente — sem isso, o
-        // ContextPropagators default é NO-OP e injectTraceContext/extractTraceContext
-        // silenciosamente não fazem nada (não lançam erro, só não propagam nada),
-        // gerando trace IDs aleatórios em vez de honrar o header 'traceparent'.
         otel = OpenTelemetrySdk.builder()
             .setTracerProvider(tracerProvider)
             .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
@@ -68,8 +55,6 @@ class OpenTelemetryServiceTest {
         GlobalOpenTelemetry.resetForTest();
         spanExporter.reset();
     }
-
-    // ── Span creation ──────────────────────────────────────────────────────────
 
     @Test
     @DisplayName("traceConceptExecution: creates a span with correct name and attributes")
@@ -122,11 +107,8 @@ class OpenTelemetryServiceTest {
 
         List<SpanData> spans = spanExporter.getFinishedSpanItems();
         assertEquals(1, spans.size(), "Span must be ended even when exception is thrown");
-        // A finished span has a non-zero end epoch
         assertTrue(spans.get(0).getEndEpochNanos() > 0);
     }
-
-    // ── DB span ───────────────────────────────────────────────────────────────
 
     @Test
     @DisplayName("traceDbOperation: creates a CLIENT span with DB semantic attributes")
@@ -145,12 +127,9 @@ class OpenTelemetryServiceTest {
             io.opentelemetry.api.common.AttributeKey.stringKey("db.mongodb.collection")));
     }
 
-    // ── Context propagation ───────────────────────────────────────────────────
-
     @Test
     @DisplayName("injectTraceContext: adds W3C traceparent header")
     void testInjectTraceContext() {
-        // Start a span so there IS a current context to inject
         var tracer = otel.getTracer("test");
         Span span = tracer.spanBuilder("test-root").startSpan();
         try (var scope = span.makeCurrent()) {
@@ -159,7 +138,6 @@ class OpenTelemetryServiceTest {
 
             assertTrue(headers.containsKey("traceparent"),
                 "W3C traceparent header must be injected");
-            // Format: 00-{32hex}-{16hex}-{2hex}
             assertTrue(headers.get("traceparent").startsWith("00-"),
                 "traceparent must follow W3C format: 00-traceId-spanId-flags");
         } finally {
@@ -170,7 +148,6 @@ class OpenTelemetryServiceTest {
     @Test
     @DisplayName("extractTraceContext: restores context from traceparent header")
     void testExtractTraceContext() {
-        // Build a known traceparent header
         String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
         String spanId  = "00f067aa0ba902b7";
         Map<String, String> headers = Map.of(
@@ -180,7 +157,6 @@ class OpenTelemetryServiceTest {
         Context ctx = service.extractTraceContext(headers);
         assertNotNull(ctx, "Extracted context must not be null");
 
-        // Verify the trace context was restored by starting a child span in it
         var tracer = otel.getTracer("test");
         Span child = tracer.spanBuilder("child").setParent(ctx).startSpan();
         child.end();
