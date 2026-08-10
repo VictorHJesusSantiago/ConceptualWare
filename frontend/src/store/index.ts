@@ -4,21 +4,6 @@ import { immer } from 'zustand/middleware/immer';
 import { User, AuthTokens, Algorithm } from '../types/index.js';
 import { authApi, registerTokenSource } from '../services/api.js';
 
-/**
- * Concept #6  — Paradigma orientado a eventos, Reativo
- * Concept #7  — OOP: Estado encapsulado, Injeção de dependência via store
- * Concept #8  — FP: Imutabilidade via Immer, selectors como funções puras
- * Concept #12 — CQRS: separação de command (actions) e query (selectors)
- * Concept #18 — Async: async actions, optimistic updates
- */
-
-// ── Auth State ────────────────────────────────────────────────────────────────
-//
-// ADR-004: access token fica apenas em memória (não persistido).
-// Refresh token vai em sessionStorage — persiste no recarregamento da aba,
-// mas não é legível por scripts de outras abas nem por ataques cross-origin.
-// Ver docs/adr/ADR-004-auth-token-storage.md para target state (HttpOnly cookie).
-
 const SESSION_REFRESH_KEY = 'cw_rt';
 
 interface AuthState {
@@ -34,7 +19,6 @@ interface AuthActions {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  /** Chama no mount do App para restaurar sessão após recarregamento da página. */
   silentRefresh: () => Promise<boolean>;
   clearError: () => void;
 }
@@ -51,16 +35,13 @@ function clearPersistedTokens() {
 export const useAuthStore = create<AuthState & AuthActions>()(
   subscribeWithSelector(
     immer((set, get) => ({
-      // Estado inicial — access token nunca vem de storage
       user: null,
       accessToken: null,
-      // Lê o refresh token do sessionStorage na inicialização (sobrevive reload)
       refreshToken: sessionStorage.getItem(SESSION_REFRESH_KEY) ?? null,
       isAuthenticated: !!sessionStorage.getItem(SESSION_REFRESH_KEY),
       isLoading: false,
       error: null,
 
-      // Commands (CQRS — Concept #12)
       login: async (email, password) => {
         set(state => { state.isLoading = true; state.error = null; });
         try {
@@ -97,8 +78,6 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         }
       },
 
-      // Renovação silenciosa: disparada no mount do App quando há refresh token em
-      // sessionStorage mas nenhum access token em memória (ex: reload da página).
       silentRefresh: async () => {
         const { refreshToken } = get();
         if (!refreshToken) return false;
@@ -125,7 +104,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
       logout: async () => {
         const { refreshToken } = get();
         if (refreshToken) {
-          try { await authApi.logout(refreshToken); } catch { /* sempre limpa localmente */ }
+          try { await authApi.logout(refreshToken); } catch {  }
         }
         clearPersistedTokens();
         set(state => {
@@ -141,27 +120,19 @@ export const useAuthStore = create<AuthState & AuthActions>()(
   )
 );
 
-// ── Registra a store como fonte de token para o axios (quebra o ciclo) ────────
-// Chamado uma vez após a criação da store, antes de qualquer requisição.
 registerTokenSource(
-  // getter do access token (memória)
   () => useAuthStore.getState().accessToken,
-  // getter do refresh token (sessionStorage via store)
   () => useAuthStore.getState().refreshToken,
-  // callback quando o interceptor renova os tokens com sucesso
   (accessToken, refreshToken) => {
     persistTokens(accessToken, refreshToken);
     useAuthStore.setState({ accessToken, refreshToken, isAuthenticated: true });
   },
-  // callback quando a sessão expira definitivamente
   () => {
     clearPersistedTokens();
     useAuthStore.setState({ accessToken: null, refreshToken: null, isAuthenticated: false, user: null });
     window.location.href = '/login';
   },
 );
-
-// ── Algorithm Explorer State ──────────────────────────────────────────────────
 
 interface AlgorithmState {
   currentAlgorithm: Algorithm | null;
@@ -219,7 +190,7 @@ export const useAlgorithmStore = create<AlgorithmState & AlgorithmActions>()(
       addToRecentlyViewed: (slug) => set(state => {
         state.recentlyViewed = [
           slug,
-          ...state.recentlyViewed.filter(s => s !== slug).slice(0, 9),
+          ...state.recentlyViewed.filter((s: string) => s !== slug).slice(0, 9),
         ];
       }),
     })),
@@ -232,8 +203,6 @@ export const useAlgorithmStore = create<AlgorithmState & AlgorithmActions>()(
     }
   )
 );
-
-// ── UI State ──────────────────────────────────────────────────────────────────
 
 interface UIState {
   theme: 'light' | 'dark' | 'system';

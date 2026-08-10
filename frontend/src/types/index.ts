@@ -1,8 +1,3 @@
-/**
- * Concept #3 — Tipos TypeScript do frontend
- * (mirrors gateway types with React-specific additions)
- */
-
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT';
 export type Category   = 'SORTING' | 'SEARCHING' | 'GRAPH' | 'DYNAMIC_PROGRAMMING' |
                          'STRING' | 'GREEDY' | 'DIVIDE_AND_CONQUER' | 'BACKTRACKING' |

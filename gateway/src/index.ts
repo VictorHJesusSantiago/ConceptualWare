@@ -16,24 +16,14 @@ import { cacheStats } from './middleware/responseCache.js';
 import { listFeatureFlags } from './middleware/featureFlags.js';
 import axios from 'axios';
 
-/**
- * Concept #16 — HTTP/1.1, HTTP/2, Proxy Reverso, CORS, Headers
- * Concept #21 — Segurança: Helmet (CSP, HSTS, etc.), Rate limiting, CORS
- * Concept #18 — Async: Express é event-loop single-thread (Node.js Event Loop)
- * Concept #27 — Observabilidade: Pino structured logging com Trace ID
- * Concept #12 — BFF (Backend for Frontend) pattern
- */
-
 const logger = pino({
   level: process.env['LOG_LEVEL'] ?? 'info',
-  transport: process.env['NODE_ENV'] === 'development'
-    ? { target: 'pino-pretty' }
-    : undefined,
+  ...(process.env['NODE_ENV'] === 'development'
+    ? { transport: { target: 'pino-pretty' } }
+    : {}),
 });
 
 const app = express();
-
-// ── Security headers — Defense in Depth (Concept #21) ────────────────────────
 
 app.use(helmet({
   contentSecurityPolicy: {
@@ -47,8 +37,6 @@ app.use(helmet({
   hsts: { maxAge: 31536000, includeSubDomains: true },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
-
-// ── CORS (Concept #16 & #21) ──────────────────────────────────────────────────
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -67,20 +55,12 @@ app.use(cors({
   exposedHeaders: ['X-Request-ID', 'X-RateLimit-Remaining', 'X-Trace-ID'],
 }));
 
-// ── Compression (Concept #26) ─────────────────────────────────────────────────
-
 app.use(compression({ threshold: 2048 }));
-
-// ── Correlation ID — Concept #27 (propagado ponta a ponta) ───────────────────
 
 app.use(correlationId);
 
-// ── Request parsing ────────────────────────────────────────────────────────────
-
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-
-// ── Structured logging — Concept #27 ─────────────────────────────────────────
 
 app.use(pinoHttp({
   logger,
@@ -92,8 +72,6 @@ app.use(pinoHttp({
     res.statusCode >= 400 ? 'warn'  : 'info',
 }));
 
-// ── Health check — Liveness probe (Concept #27) ──────────────────────────────
-
 app.get('/health', (_req, res) => {
   res.json({
     status: 'healthy',
@@ -104,7 +82,6 @@ app.get('/health', (_req, res) => {
 });
 
 app.get('/health/ready', async (_req, res) => {
-  // Readiness probe — checagem real do backend (não mais hardcoded)
   const backendUrl = process.env['BACKEND_URL'] ?? 'http://localhost:8080';
   let backendStatus: 'ok' | 'down' = 'down';
   try {
@@ -122,8 +99,6 @@ app.get('/health/ready', async (_req, res) => {
   });
 });
 
-// ── Diagnostics — cache stats, feature flags, circuit breakers ───────────────
-
 app.get('/diagnostics', (_req, res) => {
   res.json({
     cache: cacheStats(),
@@ -132,29 +107,21 @@ app.get('/diagnostics', (_req, res) => {
   });
 });
 
-// Pré-registra o circuit breaker do backend para aparecer em /diagnostics desde o boot.
 getCircuitBreaker('backend');
-
-// ── Routes ────────────────────────────────────────────────────────────────────
 
 app.use('/api/v1/auth',       authLimiter, authRoutes);
 app.use('/api/v1/algorithms', apiLimiter,  algorithmRoutes);
 app.use('/api/v1/users',      apiLimiter,  userRoutes);
 app.use('/api/v1/core-concepts', apiLimiter, coreConceptsRoutes);
 
-// ── Error handling ────────────────────────────────────────────────────────────
-
 app.use(notFoundHandler);
 app.use(errorHandler);
-
-// ── Start ─────────────────────────────────────────────────────────────────────
 
 const PORT = parseInt(process.env['PORT'] ?? '3001', 10);
 const server = app.listen(PORT, () => {
   logger.info({ port: PORT, env: process.env['NODE_ENV'] }, 'ConceptualWare Gateway started');
 });
 
-// Graceful shutdown (Concept #17 — SIGTERM, SIGINT)
 const shutdown = (signal: string) => {
   logger.info({ signal }, 'Shutdown signal received');
   server.close(() => {
