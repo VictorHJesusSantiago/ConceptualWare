@@ -1,14 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 
-/**
- * Concept #26 — Cache de resposta em memória com TTL (LRU) para rotas
- * idempotentes (GET). Reduz round-trips ao backend para dados que mudam
- * pouco (ex.: catálogo de algoritmos). Cache por processo — em múltiplas
- * réplicas cada instância tem seu próprio cache (aceitável para dados
- * read-mostly; para invalidação coordenada entre réplicas, ver Redis
- * usado no rate limiter).
- */
-
 interface CacheEntry {
   body: unknown;
   expiresAt: number;
@@ -28,7 +19,6 @@ class TtlLruCache {
       return undefined;
     }
 
-    // Reinsere para marcar como recentemente usado (ordem de iteração do Map = LRU)
     this.store.delete(key);
     this.store.set(key, entry);
     return entry.body;

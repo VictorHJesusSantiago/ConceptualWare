@@ -1,28 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { Result, ok, err } from '../types/index.js';
 
-/**
- * Concept #16 — Rate Limiting e Throttling
- * Concept #21 — Segurança: proteção contra ataques de força bruta
- * Concept #4  — Estrutura de Dados: Sliding Window Counter com Redis SORTED SET
- * Concept #5  — Token Bucket e Sliding Window algoritmos
- * Concept #11 — Redis: ZADD/ZREMRANGEBYSCORE/ZCARD para rate limiting distribuído
- *
- * Design:
- *   - Em produção (REDIS_URL definido): Sliding Window via Redis SORTED SET.
- *     Cada request registra um membro SCORE=timestamp, expira membros antigos com
- *     ZREMRANGEBYSCORE. Atômico, compartilhado entre réplicas, sobrevive restart.
- *
- *   - Em dev/test (sem REDIS_URL): Sliding Window via Map em memória.
- *     Funciona apenas em processo único — NÃO usar em deployment multi-réplica.
- *
- * AVISO: a versão em memória anterior (SlidingWindowRateLimiter) violava o
- * 12-Factor App fator VI (stateless processes): limitava apenas dentro de uma
- * instância, ou seja, N réplicas implicavam N vezes o limite real.
- */
-
-// ── Redis Sliding Window (distribuído, multi-réplica) ──────────────────────────
-
 interface RateLimitConfig {
   readonly windowMs: number;
   readonly maxRequests: number;
@@ -37,7 +15,6 @@ interface CheckResult {
   resetAt: number;
 }
 
-// Importação lazy para evitar erro de inicialização quando Redis não está disponível
 let redisClient: import('ioredis').Redis | null = null;
 let redisAvailable = false;
 
@@ -75,11 +52,6 @@ async function getRedisClient(): Promise<import('ioredis').Redis | null> {
   }
 }
 
-/**
- * Sliding window usando Redis SORTED SET.
- * Cada membro = score único (timestamp_ms + random suffix para evitar colisão),
- * score = timestamp. ZREMRANGEBYSCORE remove entradas fora da janela. Atômico via pipeline.
- */
 async function checkRedis(
   client: import('ioredis').Redis,
   key: string,
@@ -101,7 +73,6 @@ async function checkRedis(
   const count = (results?.[2]?.[1] as number) ?? 0;
 
   if (count > maxRequests) {
-    // Já ultrapassou: desfaz a adição do membro atual
     await client.zrem(key, member);
     const oldest = await client.zrange(key, 0, 0, 'WITHSCORES');
     const oldestTs = oldest[1] ? parseInt(oldest[1], 10) : now;
@@ -117,8 +88,6 @@ async function checkRedis(
   };
 }
 
-// ── In-Memory Sliding Window (fallback dev/test) ──────────────────────────────
-
 interface WindowEntry {
   timestamps: number[];
 }
@@ -128,9 +97,7 @@ class InMemorySlidingWindow {
   private readonly cleanupInterval: ReturnType<typeof setInterval>;
 
   constructor(private readonly windowMs: number) {
-    // Cleanup periódico para evitar vazamento de memória — entradas expiradas removidas
     this.cleanupInterval = setInterval(() => this.cleanup(), windowMs * 2);
-    // Não bloqueia o processo na saída
     if (this.cleanupInterval.unref) this.cleanupInterval.unref();
   }
 
@@ -167,7 +134,6 @@ class InMemorySlidingWindow {
   }
 }
 
-// Instâncias únicas por windowMs para reuso de cleanup interval
 const inMemoryInstances = new Map<number, InMemorySlidingWindow>();
 function getInMemory(windowMs: number): InMemorySlidingWindow {
   let inst = inMemoryInstances.get(windowMs);
@@ -178,15 +144,13 @@ function getInMemory(windowMs: number): InMemorySlidingWindow {
   return inst;
 }
 
-// ── Token Bucket (demonstração do conceito — Concept #5) ─────────────────────
-
 export class TokenBucketLimiter {
   private tokens: number;
   private lastRefill: number;
 
   constructor(
     private readonly capacity: number,
-    private readonly refillRate: number, // tokens por segundo
+    private readonly refillRate: number,
   ) {
     this.tokens = capacity;
     this.lastRefill = Date.now();
@@ -209,8 +173,6 @@ export class TokenBucketLimiter {
   }
 }
 
-// ── Factory ───────────────────────────────────────────────────────────────────
-
 export function createRateLimiter(config: RateLimitConfig) {
   const {
     windowMs,
@@ -232,7 +194,6 @@ export function createRateLimiter(config: RateLimitConfig) {
         result = getInMemory(windowMs).check(key, maxRequests);
       }
     } catch {
-      // Falha aberta: deixa passar para não derrubar o serviço se Redis cair
       result = { allowed: true, remaining: -1, retryAfter: 0, resetAt: Date.now() + windowMs };
     }
 
@@ -251,8 +212,6 @@ export function createRateLimiter(config: RateLimitConfig) {
     next();
   };
 }
-
-// ── Limitadores pré-configurados ──────────────────────────────────────────────
 
 export const apiLimiter = createRateLimiter({
   windowMs: 60_000,
