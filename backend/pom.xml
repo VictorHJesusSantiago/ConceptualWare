@@ -27,7 +27,6 @@
     </properties>
 
     <dependencies>
-        <!-- Spring Boot Core -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -57,13 +56,11 @@
             <artifactId>spring-boot-starter-cache</artifactId>
         </dependency>
 
-        <!-- MongoDB — NoSQL Document Store (Concept 11) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-mongodb</artifactId>
         </dependency>
 
-        <!-- H2 — Embedded SQL (Concept 11: DDL/DML/DCL/TCL, JOINs, CTEs, Window Functions) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -74,13 +71,11 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Redis — Key-Value Store (Concept 11) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
-        <!-- JWT — Authentication (Concept 21) -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
@@ -99,39 +94,33 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Metrics — Observability (Concept 27) -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
 
-        <!-- MapStruct — Code generation (Concept 10) -->
         <dependency>
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
             <version>${mapstruct.version}</version>
         </dependency>
 
-        <!-- Lombok — Boilerplate reduction -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
 
-        <!-- BCrypt — Password Hashing (Concept 21) -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
 
-        <!-- Jackson — JSON -->
         <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
-        <!-- Testing (Concept 19) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -154,7 +143,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- BDD — Cucumber (Concept 19) -->
         <dependency>
             <groupId>io.cucumber</groupId>
             <artifactId>cucumber-java</artifactId>
@@ -179,10 +167,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- jqwik — Property-Based Testing (Concept 19): gera centenas de casos
-             aleatórios/edge-case a partir de propriedades declaradas (ex.: "para
-             qualquer array, FenwickTree.rangeSum == soma ingênua"), em vez de
-             exemplos fixos escritos à mão. -->
         <dependency>
             <groupId>net.jqwik</groupId>
             <artifactId>jqwik</artifactId>
@@ -190,7 +174,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- OpenTelemetry — Distributed Tracing (Concept 27) -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-tracing-bridge-otel</artifactId>
@@ -206,7 +189,6 @@
             <version>1.32.0</version>
         </dependency>
 
-        <!-- SpotBugs — SAST (Concept 19) -->
         <dependency>
             <groupId>com.github.spotbugs</groupId>
             <artifactId>spotbugs-annotations</artifactId>
@@ -230,7 +212,6 @@
                 </configuration>
             </plugin>
 
-            <!-- MapStruct + Lombok annotation processing -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -253,7 +234,6 @@
                 </configuration>
             </plugin>
 
-            <!-- JaCoCo Code Coverage (Concept 19) -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
@@ -288,17 +268,12 @@
                 </executions>
             </plugin>
 
-            <!-- OWASP Dependency Check (Concept 21) -->
             <plugin>
                 <groupId>org.owasp</groupId>
                 <artifactId>dependency-check-maven</artifactId>
                 <version>9.0.9</version>
             </plugin>
 
-            <!-- PIT Mutation Testing (Concept 19) — valida a QUALIDADE da suíte de testes,
-                 não só cobertura de linha: introduz mutações no bytecode (ex.: troca `<` por `<=`,
-                 remove chamadas void) e verifica se algum teste falha ("mata" a mutação).
-                 Rodar: mvn org.pitest:pitest-maven:mutationCoverage -->
             <plugin>
                 <groupId>org.pitest</groupId>
                 <artifactId>pitest-maven</artifactId>
@@ -320,7 +295,6 @@
                 </configuration>
             </plugin>
 
-            <!-- Checkstyle (Concept 29) -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
@@ -330,7 +304,6 @@
                 </configuration>
             </plugin>
 
-            <!-- SpotBugs — SAST: static analysis for bug patterns (Concept 19 & 21) -->
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
