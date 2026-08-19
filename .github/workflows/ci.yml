@@ -13,7 +13,6 @@ env:
   IMAGE_PREFIX: ${{ github.repository }}
 
 jobs:
-  # ── Lint & Static Analysis ──────────────────────────────────────────────────
   lint:
     name: Lint & Static Analysis
     runs-on: ubuntu-latest
@@ -48,7 +47,6 @@ jobs:
         working-directory: frontend
         run: npm ci && npm run lint
 
-  # ── Backend Tests ────────────────────────────────────────────────────────────
   test-backend:
     name: Backend Tests (Java)
     runs-on: ubuntu-latest
@@ -97,7 +95,6 @@ jobs:
         working-directory: backend
         run: mvn jacoco:check
 
-  # ── Gateway Tests ────────────────────────────────────────────────────────────
   test-gateway:
     name: Gateway Tests (TypeScript)
     runs-on: ubuntu-latest
@@ -116,7 +113,6 @@ jobs:
         working-directory: gateway
         run: npm ci && npm test -- --coverage
 
-  # ── Frontend Tests ────────────────────────────────────────────────────────────
   test-frontend:
     name: Frontend Tests (React)
     runs-on: ubuntu-latest
@@ -135,7 +131,6 @@ jobs:
         working-directory: frontend
         run: npm ci && npm test -- --run
 
-  # ── Security Scan ─────────────────────────────────────────────────────────────
   security:
     name: Security Scan (SAST/DAST)
     runs-on: ubuntu-latest
@@ -155,7 +150,6 @@ jobs:
         working-directory: frontend
         run: npm audit --audit-level=high
 
-  # ── Build & Publish ────────────────────────────────────────────────────────────
   build:
     name: Build Docker Images
     runs-on: ubuntu-latest
@@ -192,7 +186,6 @@ jobs:
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/frontend:${{ github.sha }}
 
-  # ── Deploy (Canary → Production) ──────────────────────────────────────────────
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
@@ -212,7 +205,6 @@ jobs:
           mkdir -p $HOME/.kube
           echo "${{ secrets.KUBECONFIG_BASE64 }}" | base64 -d > $HOME/.kube/config
 
-      # ── Canary: 10% do tráfego ───────────────────────────────────────────────
       - name: Deploy Canary (10% traffic)
         run: |
           # Atualiza a imagem do canary para o SHA do commit atual
@@ -228,7 +220,6 @@ jobs:
           kubectl -n conceptualware rollout status deployment/gateway-canary  --timeout=120s
           kubectl -n conceptualware rollout status deployment/frontend-canary --timeout=120s
 
-      # ── Monitoramento do canary: verifica error rate por 5 min ───────────────
       - name: Monitor Canary (5 min error budget check)
         run: |
           END=$(($(date +%s) + 300))
@@ -254,7 +245,6 @@ jobs:
           done
           echo "Canary healthy — promoting to production"
 
-      # ── Promoção: atualiza o deployment estável ───────────────────────────────
       - name: Promote to Full Production
         run: |
           kubectl -n conceptualware set image deployment/backend \
@@ -270,7 +260,6 @@ jobs:
 
           echo "Deployment ${{ github.sha }} promoted to production"
 
-      # ── Rollback automático em caso de falha ──────────────────────────────────
       - name: Rollback on failure
         if: failure()
         run: |
