@@ -59,7 +59,7 @@ public class CsrfTokenService {
     }
 
     public boolean isValid(String token) {
-        if (token == null) return false;
+        if (token == null || token.length() > 128) return false;
         String[] parts = token.split("\\.");
         if (parts.length != 3) return false;
 

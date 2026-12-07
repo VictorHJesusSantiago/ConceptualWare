@@ -5,11 +5,9 @@ import com.conceptualware.domain.shared.DomainEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionalEventListener;
-import org.springframework.transaction.event.TransactionPhase;
 
 import java.util.List;
 
@@ -20,7 +18,6 @@ public class DomainEventPublisher {
 
     private final ApplicationEventPublisher applicationEventPublisher;
 
-    @Transactional
     public void publishEvents(AggregateRoot aggregate) {
         List<DomainEvent> events = aggregate.pullDomainEvents();
         events.forEach(event -> {
@@ -30,7 +27,7 @@ public class DomainEventPublisher {
     }
 
     @Async("virtualThreadExecutor")
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @EventListener
     public void handleDomainEvent(DomainEvent event) {
         log.debug("Handling domain event async: type={} eventId={}", event.getEventType(), event.getEventId());
         switch (event.getEventType()) {
