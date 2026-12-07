@@ -37,7 +37,11 @@ spec:
         prometheus.io/path: "/actuator/prometheus"
 
     spec:
-      serviceAccountName: conceptualware-sa
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
 
       affinity:
         podAntiAffinity:
@@ -71,8 +75,27 @@ spec:
           envFrom:
             - configMapRef:
                 name: conceptualware-config
-            - secretRef:
-                name: conceptualware-secrets
+          env:
+            - name: SPRING_MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: SPRING_MONGODB_URI
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: JWT_SECRET
+            - name: CSRF_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: CSRF_SECRET
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: REDIS_PASSWORD
 
           resources:
             requests:
@@ -114,6 +137,7 @@ spec:
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
+            runAsGroup: 1000
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:

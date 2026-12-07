@@ -17,7 +17,12 @@ router.all('/*', async (req: Request, res: Response, next: NextFunction) => {
         params: req.query,
         data: req.body,
         timeout: 10_000,
-        headers: forwardedHeaders(req),
+        headers: {
+          ...forwardedHeaders(req),
+          ...(typeof req.headers['authorization'] === 'string'
+            ? { Authorization: req.headers['authorization'] }
+            : {}),
+        },
         validateStatus: () => true,
       })
     );
