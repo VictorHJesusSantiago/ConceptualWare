@@ -3,7 +3,7 @@ import axios from 'axios';
 import GraphVisualizer, { GraphEdgeInput } from '../components/GraphVisualizer.js';
 import DiffView from '../components/DiffView.js';
 
-const GATEWAY = (import.meta as any).env?.['VITE_API_BASE_URL'] ?? 'http://localhost:3001';
+const GATEWAY = (import.meta as any).env?.['VITE_API_BASE_URL'] ?? '';
 
 const DEFAULT_EDGES: GraphEdgeInput[] = [
   { from: 0, to: 1 }, { from: 1, to: 2 }, { from: 2, to: 0 },

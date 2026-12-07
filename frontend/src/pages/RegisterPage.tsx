@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { useAuthStore } from '../store/index.js';
 
@@ -16,11 +16,11 @@ const RegisterSchema = z.object({
 type FormErrors = Partial<Record<keyof z.infer<typeof RegisterSchema>, string>>;
 
 export default function RegisterPage(): React.ReactElement {
-  const navigate = useNavigate();
   const { register, isLoading, error } = useAuthStore();
 
   const [form, setForm] = useState({ username: '', email: '', password: '' });
   const [errors, setErrors] = useState<FormErrors>({});
+  const [success, setSuccess] = useState('');
 
   const handleChange = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm(prev => ({ ...prev, [field]: e.target.value }));
@@ -42,8 +42,7 @@ export default function RegisterPage(): React.ReactElement {
     }
 
     try {
-      await register(form.username, form.email, form.password);
-      navigate('/dashboard');
+      setSuccess(await register(form.email, form.username, form.password));
     } catch {
     }
   };
@@ -68,6 +67,12 @@ export default function RegisterPage(): React.ReactElement {
           {error && (
             <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-lg px-4 py-3 mb-4">
               {error}
+            </div>
+          )}
+
+          {success && (
+            <div role="status" className="bg-green-500/10 border border-green-500/30 text-green-400 text-sm rounded-lg px-4 py-3 mb-4">
+              {success}
             </div>
           )}
 
@@ -96,10 +101,10 @@ export default function RegisterPage(): React.ReactElement {
 
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || Boolean(success)}
               className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-medium py-2.5 rounded-lg text-sm transition-colors mt-2"
             >
-              {isLoading ? 'Creating account...' : 'Create account'}
+              {isLoading ? 'Creating account...' : success ? 'Registration received' : 'Create account'}
             </button>
           </form>
 

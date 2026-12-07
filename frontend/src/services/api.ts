@@ -1,8 +1,8 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
-import { Algorithm, AuthTokens, ExecutionResult, Paginated, User } from '../types/index.js';
+import { Algorithm, AuthTokens, ExecutionResult, Paginated, RegistrationStatus, User } from '../types/index.js';
 
 const api: AxiosInstance = axios.create({
-  baseURL: import.meta.env['VITE_API_BASE_URL'] ?? 'http://localhost:3001',
+  baseURL: import.meta.env['VITE_API_BASE_URL'] ?? '',
   timeout: 15_000,
   headers: {
     'Content-Type': 'application/json',
@@ -83,7 +83,7 @@ api.interceptors.response.use(
 
 export const authApi = {
   register: (email: string, username: string, password: string) =>
-    api.post<AuthTokens>('/api/v1/auth/register', { email, username, password }).then(r => r.data),
+    api.post<RegistrationStatus>('/api/v1/auth/register', { email, username, password }).then(r => r.data),
 
   login: (email: string, password: string) =>
     api.post<AuthTokens>('/api/v1/auth/login', { email, password }).then(r => r.data),
