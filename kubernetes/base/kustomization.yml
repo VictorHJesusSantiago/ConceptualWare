@@ -6,12 +6,12 @@ namespace: conceptualware
 resources:
   - namespace.yml
   - configmap.yml
-  - secret.yml
   - backend-deployment.yml
   - frontend-deployment.yml
   - gateway-deployment.yml
   - services.yml
   - ingress.yml
+  - mongo-replica-init.yml
   - statefulsets.yml
   - hpa.yml
   - daemonset.yml

@@ -50,18 +50,6 @@ spec:
               containerPort: 8080
               protocol: TCP
 
-          env:
-            - name: API_BASE_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: conceptualware-config
-                  key: API_BASE_URL
-            - name: WS_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: conceptualware-config
-                  key: WS_URL
-
           resources:
             requests:
               cpu: "50m"
