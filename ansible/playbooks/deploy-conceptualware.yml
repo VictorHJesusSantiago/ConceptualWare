@@ -12,15 +12,34 @@
     app_user: conceptualware
     app_dir: /opt/conceptualware
     java_version: "21"
-    node_version: "20"
-    docker_compose_version: "2.24.5"
+    node_version: "24"
 
   pre_tasks:
+    - name: Reject placeholder or weak application secrets
+      assert:
+        that:
+          - vault_jwt_secret | length >= 32
+          - not vault_jwt_secret.startswith('CHANGE_ME')
+          - vault_csrf_secret | length >= 32
+          - not vault_csrf_secret.startswith('CHANGE_ME')
+          - vault_mongodb_password | length >= 32
+          - not vault_mongodb_password.startswith('CHANGE_ME')
+          - vault_mongodb_password is match('^[0-9a-fA-F]{64,}$')
+          - vault_redis_password | length >= 32
+          - not vault_redis_password.startswith('CHANGE_ME')
+          - vault_redis_password is match('^[0-9a-fA-F]{64,}$')
+          - vault_docker_registry_password | length >= 32
+          - not vault_docker_registry_password.startswith('CHANGE_ME')
+          - not vault_tls_cert.startswith('CHANGE_ME')
+          - not vault_tls_key.startswith('CHANGE_ME')
+        fail_msg: "Replace all CHANGE_ME values with strong secrets before deployment."
+      no_log: true
+
     - name: Validate target OS
       assert:
         that:
-          - ansible_os_family in ["Debian", "RedHat"]
-        fail_msg: "Unsupported OS: {{ ansible_os_family }}"
+          - ansible_os_family == "Debian"
+        fail_msg: "This playbook uses APT and supports Debian-family systems only; received {{ ansible_os_family }}."
 
     - name: Update package cache
       apt:
@@ -53,9 +72,15 @@
         proto: "{{ item.proto }}"
       loop:
         - { port: "22",   proto: tcp }
-        - { port: "80",   proto: tcp }
-        - { port: "443",  proto: tcp }
-        - { port: "8080", proto: tcp }
+      tags: [firewall]
+
+    - name: Allow app ports only from the load balancers
+      ufw:
+        rule: allow
+        from_ip: "{{ hostvars[item.0].ansible_host }}"
+        port: "{{ item.1 }}"
+        proto: tcp
+      loop: "{{ groups['load_balancers'] | product([frontend_port, gateway_port, backend_port]) | list }}"
       tags: [firewall]
 
     - name: Enable UFW
@@ -68,10 +93,17 @@
       user:
         name: "{{ app_user }}"
         system: yes
-        shell: /bin/bash
+        shell: /usr/sbin/nologin
         home: "{{ app_dir }}"
         create_home: yes
       tags: [users]
+
+    - name: Remove any supplementary privileges from the application user
+      user:
+        name: "{{ app_user }}"
+        groups: ""
+        append: no
+      tags: [users, docker]
 
     - name: Install Java 21 (Eclipse Temurin)
       block:
@@ -98,7 +130,7 @@
         create: yes
       tags: [java]
 
-    - name: Install Node.js 20 (NodeSource)
+    - name: Install Node.js 24 (NodeSource)
       block:
         - name: Add NodeSource GPG key
           apt_key:
@@ -107,7 +139,7 @@
 
         - name: Add NodeSource repository
           apt_repository:
-            repo: "deb https://deb.nodesource.com/node_20.x nodistro main"
+            repo: "deb https://deb.nodesource.com/node_24.x nodistro main"
             state: present
 
         - name: Install Node.js
@@ -119,13 +151,6 @@
     - name: Install Docker
       include_role:
         name: docker
-      tags: [docker]
-
-    - name: Add app user to docker group
-      user:
-        name: "{{ app_user }}"
-        groups: docker
-        append: yes
       tags: [docker]
 
     - name: Create application directory structure
@@ -140,6 +165,15 @@
         - "{{ app_dir }}/logs"
         - "{{ app_dir }}/config"
         - "{{ app_dir }}/data"
+      tags: [deploy]
+
+    - name: Prepare backend log directory for the container user
+      file:
+        path: "{{ app_log_dir }}/backend"
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: "0750"
       tags: [deploy]
 
     - name: Copy docker-compose file
@@ -163,24 +197,37 @@
       notify: Restart application
       tags: [deploy, config]
 
-    - name: Pull latest Docker images
-      docker_compose:
-        project_src: "{{ app_dir }}"
-        pull: yes
-      become_user: "{{ app_user }}"
+    - name: Pull private Docker images and remove temporary registry credentials
+      block:
+        - name: Authenticate to the private image registry
+          community.docker.docker_login:
+            registry_url: "{{ docker_registry }}"
+            username: "{{ vault_docker_registry_user }}"
+            password: "{{ vault_docker_registry_password }}"
+          no_log: true
+
+        - name: Pull application images
+          community.docker.docker_compose_v2_pull:
+            project_src: "{{ app_dir }}"
+            policy: always
+      always:
+        - name: Remove temporary registry credentials
+          community.docker.docker_login:
+            registry_url: "{{ docker_registry }}"
+            state: absent
+          no_log: true
       tags: [deploy]
 
     - name: Start application with docker-compose
-      docker_compose:
+      community.docker.docker_compose_v2:
         project_src: "{{ app_dir }}"
         state: present
-        restarted: no
-      become_user: "{{ app_user }}"
+        pull: never
       tags: [deploy]
 
     - name: Wait for backend to be healthy
       uri:
-        url: "http://localhost:8080/actuator/health"
+        url: "{{ health_check_url }}"
         status_code: 200
         timeout: 5
       register: health_check
@@ -201,10 +248,9 @@
 
   handlers:
     - name: Restart application
-      docker_compose:
+      community.docker.docker_compose_v2:
         project_src: "{{ app_dir }}"
-        restarted: yes
-      become_user: "{{ app_user }}"
+        state: restarted
 
     - name: Reload nginx
       service:
@@ -212,29 +258,50 @@
         state: reloaded
 
   post_tasks:
-    - name: Verify all services running
-      docker_ps:
-        filter:
-          status: running
+    - name: Inspect required containers
+      command:
+        argv:
+          - docker
+          - ps
+          - --filter
+          - status=running
+          - --filter
+          - "name=^/{{ item }}$"
+          - --quiet
       register: running_containers
+      changed_when: false
+      loop:
+        - backend
+        - gateway
+        - frontend
+      loop_control:
+        label: "{{ item }}"
       tags: [verify]
 
     - name: Assert required containers are running
       assert:
         that:
-          - "running_containers | selectattr('Names', 'contains', item) | list | length > 0"
-        fail_msg: "Container {{ item }} is not running!"
-      loop:
-        - backend
-        - gateway
-        - frontend
-        - mongodb
-        - redis
+          - item.stdout | trim | length > 0
+        fail_msg: "Container {{ item.item }} is not running!"
+      loop: "{{ running_containers.results }}"
       tags: [verify]
 
 - name: Configure load balancer
   hosts: load_balancers
   become: yes
+  vars_files:
+    - ../vars/main.yml
+    - ../vars/vault.yml
+  pre_tasks:
+    - name: Reject placeholder TLS material
+      assert:
+        that:
+          - vault_tls_cert | length >= 32
+          - not vault_tls_cert.startswith('CHANGE_ME')
+          - vault_tls_key | length >= 32
+          - not vault_tls_key.startswith('CHANGE_ME')
+        fail_msg: "Provide valid TLS certificate and private-key material in the Ansible Vault."
+      no_log: true
   roles:
     - nginx_lb
   tags: [lb]
