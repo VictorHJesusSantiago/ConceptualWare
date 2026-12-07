@@ -92,6 +92,9 @@ credentials.json
 credentials.yml
 secrets.yml
 secrets.yaml
+kubernetes/base/secret.env
+kubernetes/overlays/*/secret.env
+ansible/vars/vault.yml
 *.secrets.json
 local.settings.json
 keystore.properties

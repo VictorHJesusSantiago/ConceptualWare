@@ -6,11 +6,13 @@ services:
     container_name: conceptualware-mongo
     restart: unless-stopped
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-admin}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-secret}
-      MONGO_INITDB_DATABASE: conceptualware
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:?Set MONGO_DATABASE in .env}
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:?Set MONGO_APP_USERNAME in .env}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
       - ./backend/src/main/resources/mongo-init.js:/docker-entrypoint-initdb.d/init.js:ro
@@ -30,19 +32,23 @@ services:
     container_name: conceptualware-backend
     restart: unless-stopped
     environment:
-      SPRING_DATA_MONGODB_URI: mongodb://${MONGO_USER:-admin}:${MONGO_PASSWORD:-secret}@mongodb:27017/conceptualware?authSource=admin
-      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-production}
+      SPRING_MONGODB_URI: mongodb://${MONGO_APP_USERNAME:?Set MONGO_APP_USERNAME in .env}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}@mongodb:27017/${MONGO_DATABASE:?Set MONGO_DATABASE in .env}?authSource=${MONGO_DATABASE}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      CSRF_SECRET: ${CSRF_SECRET:?Set CSRF_SECRET in .env}
       SPRING_PROFILES_ACTIVE: ${PROFILE:-prod}
-      JAVA_OPTS: "-XX:+UseG1GC -XX:MaxGCPauseMillis=200 -Xms512m -Xmx1g"
+      JAVA_TOOL_OPTIONS: "--enable-preview -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -Xms512m -Xmx1g -Djava.security.egd=file:/dev/./urandom"
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       mongodb:
         condition: service_healthy
     networks:
       - conceptualware-net
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/actuator/health >/dev/null"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -55,20 +61,18 @@ services:
     restart: unless-stopped
     environment:
       BACKEND_URL: http://backend:8080
-      MONGODB_URI: mongodb://${MONGO_USER:-admin}:${MONGO_PASSWORD:-secret}@mongodb:27017/conceptualware?authSource=admin
-      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-production}
       PORT: 3001
       NODE_ENV: ${NODE_ENV:-production}
-      REDIS_URL: ${REDIS_URL:-}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     depends_on:
       - backend
       - mongodb
     networks:
       - conceptualware-net
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 20s
       timeout: 5s
       retries: 3
@@ -78,12 +82,11 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: http://localhost:3001
-        VITE_WS_URL: ws://localhost:8080
+        VITE_API_BASE_URL: ""
     container_name: conceptualware-frontend
     restart: unless-stopped
     ports:
-      - "80:8080"
+      - "127.0.0.1:80:8080"
     depends_on:
       - gateway
     networks:
@@ -93,9 +96,11 @@ services:
     image: redis:7.2-alpine
     container_name: conceptualware-redis
     restart: unless-stopped
-    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -117,7 +122,7 @@ services:
       HEAP_NEWSIZE: 128M
       MAX_HEAP_SIZE: 512M
     ports:
-      - "9042:9042"
+      - "127.0.0.1:9042:9042"
     volumes:
       - cassandra_data:/var/lib/cassandra
     networks:
@@ -133,13 +138,13 @@ services:
     container_name: conceptualware-neo4j
     restart: unless-stopped
     environment:
-      NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/conceptualware}
+      NEO4J_AUTH: ${NEO4J_AUTH:?Set NEO4J_AUTH in .env}
       NEO4J_PLUGINS: '["apoc"]'
       NEO4J_dbms_memory_heap_initial__size: 256m
       NEO4J_dbms_memory_heap_max__size: 512m
     ports:
-      - "7474:7474"
-      - "7687:7687"
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
     volumes:
       - neo4j_data:/data
     networks:
@@ -156,13 +161,13 @@ services:
     restart: unless-stopped
     environment:
       DOCKER_INFLUXDB_INIT_MODE: setup
-      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_USER:-admin}
-      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD:-conceptualware}
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_USER:?Set INFLUX_USER in .env}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD:?Set INFLUX_PASSWORD in .env}
       DOCKER_INFLUXDB_INIT_ORG: conceptualware
       DOCKER_INFLUXDB_INIT_BUCKET: metrics
       DOCKER_INFLUXDB_INIT_RETENTION: 30d
     ports:
-      - "8086:8086"
+      - "127.0.0.1:8086:8086"
     volumes:
       - influxdb_data:/var/lib/influxdb2
     networks:
@@ -182,4 +187,5 @@ volumes:
 
 networks:
   conceptualware-net:
+    name: cw-network
     driver: bridge
