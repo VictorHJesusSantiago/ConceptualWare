@@ -23,7 +23,7 @@
 ---
 
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-7.0-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
@@ -245,7 +245,7 @@ flowchart LR
 </tr>
 <tr>
 <td>Spring Boot</td>
-<td>3.2.5</td>
+<td>4.1.3</td>
 <td>Web, WebSocket, Security, Validation, Actuator, AOP, Cache, Data MongoDB, Data JPA</td>
 </tr>
 <tr>
@@ -445,129 +445,46 @@ ConceptualWare/
 
 </details>
 
-## 📦 Backend — Biblioteca de Conceitos Core
+## 📦 Módulos do Sistema
 
 <details>
-<summary>▶️ <strong>Clique para expandir / recolher esta seção</strong></summary>
+<summary>Clique para expandir / recolher esta seção</summary>
 
-`backend/src/main/java/com/conceptualware/core/` é o coração da afirmação dos "800 conceitos": Java livre de framework demonstrando algoritmos e fundamentos de ciência da computação, importável sem trazer o Spring ou a stack web junto.
+Consulte a lista de recursos existente e os pacotes do código para conhecer os módulos concretos deste repositório.
 
-| Pacote | Conteúdo | API |
-|---------|----------|-----|
-| `algorithms` | `SearchAlgorithms`, `IntroSort`, `BranchAndBound`, `CompressionAlgorithms`, `ConsensusAlgorithms`, `CryptographicAlgorithms` | Métodos utilitários estáticos, exercitados via `AlgorithmController` e `CoreConceptsController` |
-| `algorithms.sorting` | `SortingAlgorithms` (bubble/merge/quick com captura de passos), `SortStep` | Guarda `MAX_STEP_VISUALIZATION_SIZE = 100` contra explosão de memória O(n³) |
-| `algorithms.dp` | `DynamicProgramming` | Problemas clássicos de DP (estilo mochila, distância de edição, etc.) |
-| `algorithms.graph` | `GraphAlgorithms` (Tarjan, Kosaraju, iterativos para evitar stack overflow) | `/api/v1/core-concepts/graph/scc/{tarjan,kosaraju}` |
-| `algorithms.string` | `StringAlgorithms` (algoritmo Z, Aho-Corasick) | `/api/v1/core-concepts/strings/*` |
-| `compiler` | Demos de lexer/parser/interpretador | Exercitado por `CompilerTest` |
-| `concurrency` | Demos de concorrência estruturada e virtual threads | `/api/v1/core-concepts/concurrency/*`, com teto para evitar DoS |
-| `control` | Demos de motor de controle de fluxo | `ControlFlowEngineTest` |
-| `datastructures` | Árvore AVL, árvore de Fenwick, caches LRU/LFU, Bloom filter | `/api/v1/core-concepts/datastructures/*` |
-| `functional` | Demos de functor aplicativo e utilitários funcionais | `ApplicativeFunctorTest`, `FunctionalUtilsTest` |
-| `logic` | Demos de motor de regras/lógica | `LogicEngineTest` |
-| `math` | Demos de algoritmos numéricos | Usado por testes de algoritmos e DP |
-| `ml` | Demos estilo GRU/XGBoost, generativos/RL, SVM | `GRUXGBoostTest`, `SVMTest`, `MLAlgorithmsTest` (ADR-003) |
-| `os` | Demos de conceitos de sistema operacional (escalonamento, memória) | `OSConceptsTest` |
-| `patterns` | Microkernel e outros demos de padrões de arquitetura | `MicrokernelPatternTest` |
-
----
-
-## 🏛️ Backend — Camada de Domínio
-
-`domain/` contém os agregados e objetos de valor no estilo DDD.
-
-| Componente | Pacote | Papel |
-|-----------|---------|------|
-| `AggregateRoot` | `domain.shared` | Classe base fornecendo identidade, timestamps, `registerEvent`/`pullDomainEvents` |
-| `DomainEvent` | `domain.shared` | Classe abstrata; eventos concretos devem ser `static final class … extends DomainEvent` (não podem ser `record`s) |
-| `DateRange`, `Percentage`, `Specification` | `domain.shared` | Objetos de valor e o padrão Specification para regras de negócio compostas |
-| `User` | `domain.user` | Agregado de identidade de autenticação: roles, estado de bloqueio (`recordFailedLogin`, `isLockedOut`, `lockoutRemaining`), getters de coleção não modificáveis |
-| `algorithm`, `challenge`, `progress` | `domain.*` | Agregados de catálogo de algoritmos, desafios de código e progresso de conceitos |
-
----
-
-## 🌐 Backend — API REST
-
-Sete controllers em `api/rest/`, todos com raiz em `/api/v1`:
-
-| Controller | Caminho base | Endpoints principais |
-|-----------|-----------|----------------|
-| `AuthController` | `/api/v1/auth` | `POST /register`, `POST /login`, `POST /refresh`, `POST /logout` |
-| `UserController` | `/api/v1/users` | `GET /me`, `GET /leaderboard`, `GET /progress`, `GET /stats` |
-| `AlgorithmController` | `/api/v1/algorithms` | `GET /`, `GET /search`, `GET /{slug}`, `POST /{slug}/execute`, `POST /{slug}/dp`, `POST /` |
-| `ConceptProgressController` | `/api/v1/progress` | `POST /complete`, `GET /me`, `GET /me/eligibility` |
-| `CoreConceptsController` | `/api/v1/core-concepts` | Graph SCC, Fenwick range-sum, LRU/LFU, Bloom filter, Z-search, Aho-Corasick, thread-benchmark, structured-fan-out, saga, outbox |
-| `SecurityController` | `/api/v1/security` | `GET /csrf-token`, `POST /csp-report`, `GET /audit` |
-| `GlobalExceptionHandler` | — | `@RestControllerAdvice` que emite respostas `ProblemDetail` RFC 7807 |
-
----
-
-## 📡 Backend — Camada WebSocket
-
-`api.websocket.AlgorithmWebSocketHandler` transmite frames de passo de algoritmos de ordenação via STOMP para `/ws/execute-steps`. Os tópicos de destino são namespaced por sessão usando um padrão de allowlist (`^[A-Za-z0-9_-]{1,64}$`) para impedir que um usuário publique no tópico de outro usuário. A visualização de passos é limitada por `SortingAlgorithms.MAX_STEP_VISUALIZATION_SIZE = 100`, e o executor usado por mensagem é o bean injetado `virtualThreadExecutor`, não uma chamada ad hoc a `Executors.new*()`.
-
----
-
-## 🔐 Backend — Serviços de Segurança
-
-`security/` (distinto de `infrastructure/security/`) contém demonstrações independentes conectadas aos fluxos de autenticação e CSRF:
-
-| Serviço | Responsabilidade |
-|---------|-----------------|
-| `AdvancedCryptographyService` | Demos de primitivas criptográficas |
-| `CsrfTokenService` | Emissão de token CSRF double-submit, apoiado em `app.csrf.secret` / `CSRF_SECRET` |
-| `KeyRotationService` | Demo de conceito de rotação de chaves |
-| `MFAService` | Demo de autenticação multifator |
-| `SecurityAuditService` | Sustenta `GET /api/v1/security/audit` |
-| `SecurityVulnerabilityDemo` | Ilustra deliberadamente classes comuns de vulnerabilidade para fins didáticos |
-| `ZeroTrustService` | Demo de conceito de zero-trust |
-
----
-
-## 🚪 Gateway — BFF
-
-`gateway/src/` é uma camada Express leve; nunca deve conter lógica de negócio (ver `CLAUDE.md`).
-
-| Componente | Arquivo | Papel |
-|-----------|------|------|
-| Middleware de autenticação | `middleware/auth.ts` | Validação de JWT antes das requisições chegarem ao backend |
-| Circuit breaker | `middleware/circuitBreaker.ts` | Abre quando o backend está indisponível |
-| Correlation ID | `middleware/correlationId.ts` | Propaga `X-Correlation-ID`, consumido pelo `GlobalExceptionHandler` do backend |
-| Rate limiter | `middleware/rateLimiter.ts` | Limitador em sorted set do Redis em prod, fallback em memória em dev |
-| Feature flags | `middleware/featureFlags.ts` | Alterna comportamento no nível do gateway |
-| Cache de resposta | `middleware/responseCache.ts` | Cacheia GETs idempotentes |
-| Rotas | `routes/{auth,users,algorithms,coreConcepts}.ts` | Proxies validados com Zod para o backend |
-
----
-
-## 📱 Frontend — SPA React
-
-`frontend/src/` — aplicação React construída com Vite.
-
-| Área | Conteúdo |
-|------|----------|
-| `pages/` | `Dashboard`, `Playground`, `AlgorithmExplorer`, `AlgorithmDetail`, `ConceptMapPage`, `ChallengesPage`, `ProfilePage`, `LoginPage`, `RegisterPage` |
-| `components/` | `DiffView`, `GraphVisualizer`, `ThemeToggle` |
-| `store/` | Estado do cliente em Zustand (token de auth mantido em memória, não em `localStorage`) |
-| `services/` | Clientes de API Axios apontados para o gateway |
-| `context/`, `types/` | Provedores de contexto React e tipos TypeScript compartilhados |
-
----
-
-## ☁️ Superfície de Operações
-
-| Camada | Local | Papel |
-|-------|----------|------|
-| Orquestração local | `docker-compose.yml`, `docker-compose.observability.yml` | Stack completa + stack de observabilidade, dois arquivos compose separados |
-| Kubernetes | `kubernetes/base/` + `kubernetes/overlays/{staging,production}/` | Padrão base/overlay do Kustomize, HPA, deployment blue-green |
-| Bootstrap de nuvem | `terraform/` | `main.tf`, `variables.tf`, `outputs.tf`, `bootstrap/` |
-| Provisionamento de VMs | `ansible/` | `playbooks/deploy-conceptualware.yml`, roles para `docker` e `nginx_lb` |
-| Configuração de observabilidade | `observability/` | Config de scrape do Prometheus, provisionamento do Grafana, pipeline do Logstash |
-
----
+| Area | Responsibility |
+|---|---|
+| Core workflows | See the existing project-specific feature list. |
+| Configuration and persistence | See the runtime configuration and source. |
+| User interface or API | See the entry points present in this repository. |
 
 </details>
 
+
+---
+
+<div align="center">
+
+---
+
+### 🧠 ConceptualWare
+
+*800 conceitos, um monorepo, zero slideware.*
+
+[![Java](https://img.shields.io/badge/Core-Java%2021-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![React](https://img.shields.io/badge/Frontend-React-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
+[![Tests](https://img.shields.io/badge/Testes%20Backend-949%20verdes-10B981?style=flat-square)]()
+[![IaC](https://img.shields.io/badge/Ops-Docker%20%E2%86%92%20K8s%20%E2%86%92%20Terraform-8B5CF6?style=flat-square)]()
+
+<br/>
+
+```
+"Todo algoritmo que você consegue explicar, você deveria conseguir executar —
+ e toda afirmação neste README deveria conseguir apontar para um arquivo."
+```
+
+</div>
 ## 💼 Regras de Negócio
 
 <details>
@@ -840,45 +757,24 @@ stateDiagram-v2
 </details>
 
 ## 🔐 Segurança
-
 <details>
-<summary>▶️ <strong>Clique para expandir / recolher esta seção</strong></summary>
+<summary>Clique para expandir / recolher esta se??o</summary>
 
-### Controles Implementados
+`security/` (distinto de `infrastructure/security/`) contém demonstrações independentes conectadas aos fluxos de autenticação e CSRF:
 
-| Controle | Implementação | Efeito |
-|---------|---------------|--------|
-| 🔐 **Auth JWT com segredo fail-fast** | `JWT_SECRET` obrigatório, sem fallback em `prod` (backend + gateway) | Nenhum segredo silenciosamente fraco chega à produção |
-| 🔒 **Hashing de senha com Bcrypt** | `spring-security-crypto` | Senhas nunca armazenadas em texto plano ou forma reversível |
-| 🚫 **Bloqueio de conta** | `User.recordFailedLogin()` / `isLockedOut()` | 5 tentativas falhas → bloqueio de 15 minutos |
-| 🛡️ **Contrato de erro RFC 7807** | `GlobalExceptionHandler` | Exceções inesperadas logam o stack mas nunca vazam `ex.getMessage()` ao cliente (OWASP A05) |
-| 🧾 **CSRF double-submit** | `CsrfDoubleSubmitFilter` após o filtro JWT | Proteção real apenas para requisições autenticadas por cookie que mudam estado |
-| 🪣 **Rate limiting distribuído** | Redis SORTED SET em prod | Limites consistentes entre réplicas do gateway (fallback em memória para dev/test) |
-| 🔑 **Chaves de idempotência** | `IdempotencyService` | Previne efeitos colaterais duplicados em POSTs repetidos; duplicata concorrente → 409 |
-| 🧱 **Superfície de DoS limitada** | `@Max`/`@Size` nos DTOs de `core-concepts`, `MAX_STEP_VISUALIZATION_SIZE`, `MAX_RETAINED_MESSAGES` | Limita o custo de memória, threads e tempo de cada endpoint público de demo |
-| 🏷️ **Allowlist de tópicos** | `AlgorithmWebSocketHandler` | Impede injeção de tópico STOMP na sessão de outro usuário |
-| 📦 **Getters de coleção não modificáveis** | `User.getRoles()`, etc. | Impede mutação externa do estado interno do agregado |
-| 🐳 **Container frontend sem root** | `frontend/Dockerfile` → `USER nginx`, porta 8080 | Reduz o raio de impacto de uma fuga de container |
-| 🕵️ **Sem actuator/env ou console H2 expostos** | Controlado por perfil em `prod` | Impede vazamento de ambiente/segredo via endpoints de gestão |
-
-### Limitações de Segurança Conhecidas
-
-> [!WARNING]
-> Estas são compensações documentadas e intencionais do design atual, não bugs despercebidos.
-
-| Limitação | Risco | Caminho de mitigação |
-|------------|------|-----------------|
-| 🗃️ **Armazenamento de idempotência em processo** | Não compartilhado entre réplicas de gateway/backend | Migrar para Redis `SET NX PX`, mesmo padrão já usado pelo rate limiter |
-| 🍪 **Refresh token em `sessionStorage`, não em cookie HttpOnly** | Ainda alcançável por um payload XSS, embora menos exposto que `localStorage` | ADR-004 fase 2: migrar para cookie HttpOnly |
-| 🔓 **`SecurityVulnerabilityDemo` ilustra padrões inseguros intencionalmente** | Pode ser confundido com orientação de produção se lido fora de contexto | Nome da classe e do pacote deixam a intenção explícita; mantido isolado de `infrastructure.security` |
-| 🧪 **MongoDB embutido usado em testes** | Credenciais/config apenas de teste podem divergir de suposições de prod | `de.flapdoodle.embed.mongo` é escopo de teste apenas, não vai para produção |
-| 📄 **Segredos em cofre no Ansible (`vars/vault.yml`)** | O arquivo de vault nunca deve ser commitado sem criptografia | Criptografia do Ansible Vault é responsabilidade do operador fora deste repositório |
-| 🧯 **Sem rotação automática de segredo para `JWT_SECRET`** | Segredo estático de vida longa em `.env`/`secret.yml` do K8s | `KeyRotationService` demonstra o mecanismo, mas não está conectado à rotação da chave de assinatura JWT real |
+| Serviço | Responsabilidade |
+|---------|-----------------|
+| `AdvancedCryptographyService` | Demos de primitivas criptográficas |
+| `CsrfTokenService` | Emissão de token CSRF double-submit, apoiado em `app.csrf.secret` / `CSRF_SECRET` |
+| `KeyRotationService` | Demo de conceito de rotação de chaves |
+| `MFAService` | Demo de autenticação multifator |
+| `SecurityAuditService` | Sustenta `GET /api/v1/security/audit` |
+| `SecurityVulnerabilityDemo` | Ilustra deliberadamente classes comuns de vulnerabilidade para fins didáticos |
+| `ZeroTrustService` | Demo de conceito de zero-trust |
 
 ---
 
 </details>
-
 ## 🚀 Instalação & Execução
 
 <details>
@@ -905,7 +801,7 @@ Copie o template de ambiente documentado antes de rodar qualquer coisa:
 
 ```bash
 cp .env.example .env
-# depois edite MONGO_ROOT_PASSWORD, JWT_SECRET (openssl rand -base64 64), etc.
+# defina MONGO_ROOT_PASSWORD e MONGO_APP_PASSWORD diferentes, além de REDIS_PASSWORD, NEO4J_AUTH e INFLUX_PASSWORD, com `openssl rand -hex 32`; defina JWT_SECRET e CSRF_SECRET com `openssl rand -base64 64`.
 ```
 
 ### Build
@@ -1158,8 +1054,7 @@ make smoke
 | 🔑 **Rotação de segredo JWT** | Sem rotação automatizada da chave de assinatura ativa | ⚠️ Aberto — `KeyRotationService` demonstra o mecanismo mas não está conectado ao material de chave de produção |
 | 🧰 **Desvio de toolchain local** | O POM habilita recursos preview do Java 21; o JDK local pode ser mais novo (25 observado) | ⚠️ Aberto — manter `--enable-preview` e a versão do JDK instalado sincronizados |
 | 🛠️ **Maven não empacotado** | Nenhum wrapper Maven (`mvnw`) versionado em `backend/` | ⚠️ Aberto — adicionar um wrapper para builds reprodutíveis sem Maven pré-instalado |
-| 🌐 **Credenciais padrão hardcoded no Compose** | Defaults `MONGO_USER:-admin` / `MONGO_PASSWORD:-secret` vêm no `docker-compose.yml` | ➕ Intencional para dev local — overrides via `.env` são obrigatórios antes de qualquer uso não local |
-| 🔒 **Arquivo de vault do Ansible presente na árvore do repo** | `ansible/vars/vault.yml` existe como local de template | ⚠️ Aberto — verificar que está criptografado com Ansible Vault antes de qualquer segredo real ser colocado ali |
+| 🔒 **Configuração de Ansible Vault** | `ansible/vars/vault.yml.example` contém marcadores | ➕ Copie, substitua por segredos gerenciados e criptografe o `vault.yml` real com Ansible Vault |
 | 📄 **`package.json` raiz sem script `test`** | O pacote raiz apenas conecta Husky/lint-staged; testes são por workspace | ➕ Intencional — `make test` é o ponto de entrada agregado documentado |
 | 🧪 **Sem números de cobertura de frontend/gateway publicados neste README** | Limites de cobertura existem por config de `jest`/`vitest` mas não são resumidos aqui | ⚠️ Aberto — expor cobertura em badges de CI |
 
@@ -1168,27 +1063,149 @@ make smoke
 
 </details>
 
+### 📦 Backend — Biblioteca de Conceitos Core
+
+<details>
+<summary>▶️ <strong>Clique para expandir / recolher esta seção</strong></summary>
+
+`backend/src/main/java/com/conceptualware/core/` é o coração da afirmação dos "800 conceitos": Java livre de framework demonstrando algoritmos e fundamentos de ciência da computação, importável sem trazer o Spring ou a stack web junto.
+
+| Pacote | Conteúdo | API |
+|---------|----------|-----|
+| `algorithms` | `SearchAlgorithms`, `IntroSort`, `BranchAndBound`, `CompressionAlgorithms`, `ConsensusAlgorithms`, `CryptographicAlgorithms` | Métodos utilitários estáticos, exercitados via `AlgorithmController` e `CoreConceptsController` |
+| `algorithms.sorting` | `SortingAlgorithms` (bubble/merge/quick com captura de passos), `SortStep` | Guarda `MAX_STEP_VISUALIZATION_SIZE = 100` contra explosão de memória O(n³) |
+| `algorithms.dp` | `DynamicProgramming` | Problemas clássicos de DP (estilo mochila, distância de edição, etc.) |
+| `algorithms.graph` | `GraphAlgorithms` (Tarjan, Kosaraju, iterativos para evitar stack overflow) | `/api/v1/core-concepts/graph/scc/{tarjan,kosaraju}` |
+| `algorithms.string` | `StringAlgorithms` (algoritmo Z, Aho-Corasick) | `/api/v1/core-concepts/strings/*` |
+| `compiler` | Demos de lexer/parser/interpretador | Exercitado por `CompilerTest` |
+| `concurrency` | Demos de concorrência estruturada e virtual threads | `/api/v1/core-concepts/concurrency/*`, com teto para evitar DoS |
+| `control` | Demos de motor de controle de fluxo | `ControlFlowEngineTest` |
+| `datastructures` | Árvore AVL, árvore de Fenwick, caches LRU/LFU, Bloom filter | `/api/v1/core-concepts/datastructures/*` |
+| `functional` | Demos de functor aplicativo e utilitários funcionais | `ApplicativeFunctorTest`, `FunctionalUtilsTest` |
+| `logic` | Demos de motor de regras/lógica | `LogicEngineTest` |
+| `math` | Demos de algoritmos numéricos | Usado por testes de algoritmos e DP |
+| `ml` | Demos estilo GRU/XGBoost, generativos/RL, SVM | `GRUXGBoostTest`, `SVMTest`, `MLAlgorithmsTest` (ADR-003) |
+| `os` | Demos de conceitos de sistema operacional (escalonamento, memória) | `OSConceptsTest` |
+| `patterns` | Microkernel e outros demos de padrões de arquitetura | `MicrokernelPatternTest` |
+
 ---
 
-<div align="center">
+### 🏛️ Backend — Camada de Domínio
+
+`domain/` contém os agregados e objetos de valor no estilo DDD.
+
+| Componente | Pacote | Papel |
+|-----------|---------|------|
+| `AggregateRoot` | `domain.shared` | Classe base fornecendo identidade, timestamps, `registerEvent`/`pullDomainEvents` |
+| `DomainEvent` | `domain.shared` | Classe abstrata; eventos concretos devem ser `static final class … extends DomainEvent` (não podem ser `record`s) |
+| `DateRange`, `Percentage`, `Specification` | `domain.shared` | Objetos de valor e o padrão Specification para regras de negócio compostas |
+| `User` | `domain.user` | Agregado de identidade de autenticação: roles, estado de bloqueio (`recordFailedLogin`, `isLockedOut`, `lockoutRemaining`), getters de coleção não modificáveis |
+| `algorithm`, `challenge`, `progress` | `domain.*` | Agregados de catálogo de algoritmos, desafios de código e progresso de conceitos |
 
 ---
 
-### 🧠 ConceptualWare
+### 🌐 Backend — API REST
 
-*800 conceitos, um monorepo, zero slideware.*
+Sete controllers em `api/rest/`, todos com raiz em `/api/v1`:
 
-[![Java](https://img.shields.io/badge/Core-Java%2021-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![React](https://img.shields.io/badge/Frontend-React-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![Tests](https://img.shields.io/badge/Testes%20Backend-949%20verdes-10B981?style=flat-square)]()
-[![IaC](https://img.shields.io/badge/Ops-Docker%20%E2%86%92%20K8s%20%E2%86%92%20Terraform-8B5CF6?style=flat-square)]()
+| Controller | Caminho base | Endpoints principais |
+|-----------|-----------|----------------|
+| `AuthController` | `/api/v1/auth` | `POST /register`, `POST /login`, `POST /refresh`, `POST /logout` |
+| `UserController` | `/api/v1/users` | `GET /me`, `GET /leaderboard`, `GET /progress`, `GET /stats` |
+| `AlgorithmController` | `/api/v1/algorithms` | `GET /`, `GET /search`, `GET /{slug}`, `POST /{slug}/execute`, `POST /{slug}/dp`, `POST /` |
+| `ConceptProgressController` | `/api/v1/progress` | `POST /complete`, `GET /me`, `GET /me/eligibility` |
+| `CoreConceptsController` | `/api/v1/core-concepts` | Graph SCC, Fenwick range-sum, LRU/LFU, Bloom filter, Z-search, Aho-Corasick, thread-benchmark, structured-fan-out, saga, outbox |
+| `SecurityController` | `/api/v1/security` | `GET /csrf-token`, `POST /csp-report`, `GET /audit` |
+| `GlobalExceptionHandler` | — | `@RestControllerAdvice` que emite respostas `ProblemDetail` RFC 7807 |
 
-<br/>
+---
 
-```
-"Todo algoritmo que você consegue explicar, você deveria conseguir executar —
- e toda afirmação neste README deveria conseguir apontar para um arquivo."
-```
+### 📡 Backend — Camada WebSocket
 
-</div>
+`api.websocket.AlgorithmWebSocketHandler` transmite frames de passo de algoritmos de ordenação via STOMP para `/ws/execute-steps`. Os tópicos de destino são namespaced por sessão usando um padrão de allowlist (`^[A-Za-z0-9_-]{1,64}$`) para impedir que um usuário publique no tópico de outro usuário. A visualização de passos é limitada por `SortingAlgorithms.MAX_STEP_VISUALIZATION_SIZE = 100`, e o executor usado por mensagem é o bean injetado `virtualThreadExecutor`, não uma chamada ad hoc a `Executors.new*()`.
+
+---
+
+### 🚪 Gateway — BFF
+
+`gateway/src/` é uma camada Express leve; nunca deve conter lógica de negócio (ver `CLAUDE.md`).
+
+| Componente | Arquivo | Papel |
+|-----------|------|------|
+| Middleware de autenticação | `middleware/auth.ts` | Validação de JWT antes das requisições chegarem ao backend |
+| Circuit breaker | `middleware/circuitBreaker.ts` | Abre quando o backend está indisponível |
+| Correlation ID | `middleware/correlationId.ts` | Propaga `X-Correlation-ID`, consumido pelo `GlobalExceptionHandler` do backend |
+| Rate limiter | `middleware/rateLimiter.ts` | Limitador em sorted set do Redis em prod, fallback em memória em dev |
+| Feature flags | `middleware/featureFlags.ts` | Alterna comportamento no nível do gateway |
+| Cache de resposta | `middleware/responseCache.ts` | Cacheia GETs idempotentes |
+| Rotas | `routes/{auth,users,algorithms,coreConcepts}.ts` | Proxies validados com Zod para o backend |
+
+---
+
+### 📱 Frontend — SPA React
+
+`frontend/src/` — aplicação React construída com Vite.
+
+| Área | Conteúdo |
+|------|----------|
+| `pages/` | `Dashboard`, `Playground`, `AlgorithmExplorer`, `AlgorithmDetail`, `ConceptMapPage`, `ChallengesPage`, `ProfilePage`, `LoginPage`, `RegisterPage` |
+| `components/` | `DiffView`, `GraphVisualizer`, `ThemeToggle` |
+| `store/` | Estado do cliente em Zustand (token de auth mantido em memória, não em `localStorage`) |
+| `services/` | Clientes de API Axios apontados para o gateway |
+| `context/`, `types/` | Provedores de contexto React e tipos TypeScript compartilhados |
+
+---
+
+### ☁️ Superfície de Operações
+
+| Camada | Local | Papel |
+|-------|----------|------|
+| Orquestração local | `docker-compose.yml`, `docker-compose.observability.yml` | Stack completa + stack de observabilidade, dois arquivos compose separados |
+| Kubernetes | `kubernetes/base/` + `kubernetes/overlays/{staging,production}/` | Padrão base/overlay do Kustomize, HPA, deployment blue-green |
+| Bootstrap de nuvem | `terraform/` | `main.tf`, `variables.tf`, `outputs.tf`, `bootstrap/` |
+| Provisionamento de VMs | `ansible/` | `playbooks/deploy-conceptualware.yml`, roles para `docker` e `nginx_lb` |
+| Configuração de observabilidade | `observability/` | Config de scrape do Prometheus, provisionamento do Grafana, pipeline do Logstash |
+
+---
+
+</details>
+
+### 🔐 Segurança
+
+<details>
+<summary>▶️ <strong>Clique para expandir / recolher esta seção</strong></summary>
+
+### Controles Implementados
+
+| Controle | Implementação | Efeito |
+|---------|---------------|--------|
+| 🔐 **Auth JWT com segredo fail-fast** | `JWT_SECRET` obrigatório, sem fallback em `prod` (backend + gateway) | Nenhum segredo silenciosamente fraco chega à produção |
+| 🔒 **Hashing de senha com Bcrypt** | `spring-security-crypto` | Senhas nunca armazenadas em texto plano ou forma reversível |
+| 🚫 **Bloqueio de conta** | `User.recordFailedLogin()` / `isLockedOut()` | 5 tentativas falhas → bloqueio de 15 minutos |
+| 🛡️ **Contrato de erro RFC 7807** | `GlobalExceptionHandler` | Exceções inesperadas logam o stack mas nunca vazam `ex.getMessage()` ao cliente (OWASP A05) |
+| 🧾 **CSRF double-submit** | `CsrfDoubleSubmitFilter` após o filtro JWT | Proteção real apenas para requisições autenticadas por cookie que mudam estado |
+| 🪣 **Rate limiting distribuído** | Redis SORTED SET em prod | Limites consistentes entre réplicas do gateway (fallback em memória para dev/test) |
+| 🔑 **Chaves de idempotência** | `IdempotencyService` | Previne efeitos colaterais duplicados em POSTs repetidos; duplicata concorrente → 409 |
+| 🧱 **Superfície de DoS limitada** | `@Max`/`@Size` nos DTOs de `core-concepts`, `MAX_STEP_VISUALIZATION_SIZE`, `MAX_RETAINED_MESSAGES` | Limita o custo de memória, threads e tempo de cada endpoint público de demo |
+| 🏷️ **Allowlist de tópicos** | `AlgorithmWebSocketHandler` | Impede injeção de tópico STOMP na sessão de outro usuário |
+| 📦 **Getters de coleção não modificáveis** | `User.getRoles()`, etc. | Impede mutação externa do estado interno do agregado |
+| 🐳 **Container frontend sem root** | `frontend/Dockerfile` → `USER nginx`, porta 8080 | Reduz o raio de impacto de uma fuga de container |
+| 🕵️ **Sem actuator/env ou console H2 expostos** | Controlado por perfil em `prod` | Impede vazamento de ambiente/segredo via endpoints de gestão |
+
+### Limitações de Segurança Conhecidas
+
+> [!WARNING]
+> Estas são compensações documentadas e intencionais do design atual, não bugs despercebidos.
+
+| Limitação | Risco | Caminho de mitigação |
+|------------|------|-----------------|
+| 🗃️ **Armazenamento de idempotência em processo** | Não compartilhado entre réplicas de gateway/backend | Migrar para Redis `SET NX PX`, mesmo padrão já usado pelo rate limiter |
+| 🍪 **Refresh token em `sessionStorage`, não em cookie HttpOnly** | Ainda alcançável por um payload XSS, embora menos exposto que `localStorage` | ADR-004 fase 2: migrar para cookie HttpOnly |
+| 🔓 **`SecurityVulnerabilityDemo` ilustra padrões inseguros intencionalmente** | Pode ser confundido com orientação de produção se lido fora de contexto | Nome da classe e do pacote deixam a intenção explícita; mantido isolado de `infrastructure.security` |
+| 🧪 **MongoDB embutido usado em testes** | Credenciais/config apenas de teste podem divergir de suposições de prod | `de.flapdoodle.embed.mongo` é escopo de teste apenas, não vai para produção |
+| 📄 **Segredos em cofre no Ansible (`vars/vault.yml`)** | O arquivo de vault nunca deve ser commitado sem criptografia | Criptografia do Ansible Vault é responsabilidade do operador fora deste repositório |
+| 🧯 **Sem rotação automática de segredo para `JWT_SECRET`** | Segredo estático de vida longa em `.env`/`secret.yml` do K8s | `KeyRotationService` demonstra o mecanismo, mas não está conectado à rotação da chave de assinatura JWT real |
+
+---
+
+</details>
