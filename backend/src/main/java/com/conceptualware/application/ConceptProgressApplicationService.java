@@ -6,7 +6,6 @@ import com.conceptualware.infrastructure.messaging.DomainEventPublisher;
 import com.conceptualware.infrastructure.persistence.ConceptProgressRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -18,7 +17,6 @@ public class ConceptProgressApplicationService {
     private final ConceptProgressRepository repository;
     private final DomainEventPublisher eventPublisher;
 
-    @Transactional
     public ConceptProgress recordCompletion(String userId, String conceptSlug) {
         ConceptProgress progress = repository.findByUserId(userId)
             .orElseGet(() -> ConceptProgress.start(userId, TOTAL_CONCEPTS_IN_CATALOG));
@@ -35,9 +33,8 @@ public class ConceptProgressApplicationService {
     }
 
     public boolean isEligibleForCertificate(String userId) {
-        ConceptProgress progress = findOrCreate(userId);
-        return ProgressSpecifications
-            .isEligibleForCertificate(TOTAL_CONCEPTS_IN_CATALOG, MIN_CONCEPTS_FOR_CERTIFICATE)
-            .isSatisfiedBy(progress);
+        // Progress accepts client-reported slugs without a server-side catalog or grader.
+        // Do not treat those claims as evidence for a certificate.
+        return false;
     }
 }

@@ -25,18 +25,46 @@ import java.util.concurrent.CompletableFuture;
 @Slf4j
 public class AlgorithmApplicationService {
 
+    private static final Set<String> SUPPORTED_SORTS = Set.of(
+        "bubble", "selection", "insertion", "merge", "quick", "heap", "shell", "tim");
+
+    private static final Map<String, String> SORT_SLUGS = Map.of(
+        "bubble-sort", "bubble",
+        "selection-sort", "selection",
+        "insertion-sort", "insertion",
+        "merge-sort", "merge",
+        "quick-sort", "quick",
+        "heap-sort", "heap",
+        "shell-sort", "shell",
+        "tim-sort", "tim"
+    );
+
     private final AlgorithmRepository algorithmRepository;
     private final MetricsService metricsService;
+
+    public static String canonicalSortName(String algorithmName) {
+        String normalized = algorithmName == null ? "" : algorithmName.toLowerCase(Locale.ROOT);
+        return SORT_SLUGS.getOrDefault(normalized, normalized);
+    }
 
     @Async("algorithmExecutor")
     public CompletableFuture<ExecutionResult> executeAlgorithm(
             String algorithmName, int[] input) {
 
+        String normalizedName = canonicalSortName(algorithmName);
+        if (!SUPPORTED_SORTS.contains(normalizedName)) {
+            return CompletableFuture.failedFuture(
+                new IllegalArgumentException("Unknown algorithm: " + normalizedName));
+        }
+        if (input == null) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("input is required"));
+        }
+
         long startNs = System.nanoTime();
-        metricsService.recordAlgorithmExecution(algorithmName, input.length);
+        metricsService.recordAlgorithmExecution(normalizedName, input.length);
 
         try {
-            int[] result = switch (algorithmName.toLowerCase()) {
+            int[] result = switch (normalizedName) {
                 case "bubble"    -> SortingAlgorithms.bubbleSort(input);
                 case "selection" -> SortingAlgorithms.selectionSort(input);
                 case "insertion" -> SortingAlgorithms.insertionSort(input);
@@ -49,12 +77,12 @@ public class AlgorithmApplicationService {
             };
 
             long durationNs = System.nanoTime() - startNs;
-            metricsService.recordAlgorithmExecutionTime(algorithmName, durationNs);
+            metricsService.recordAlgorithmExecutionTime(normalizedName, durationNs);
 
-            var info = SortingAlgorithms.complexityTable().get(toPascalCase(algorithmName));
+            var info = SortingAlgorithms.complexityTable().get(toPascalCase(normalizedName));
 
             return CompletableFuture.completedFuture(new ExecutionResult(
-                algorithmName, input, result, durationNs,
+                normalizedName, input, result, durationNs,
                 info != null ? info.timeAvg() : "Unknown",
                 info != null ? info.space() : "Unknown"
             ));
@@ -69,25 +97,99 @@ public class AlgorithmApplicationService {
         return s.substring(0, 1).toUpperCase() + s.substring(1).toLowerCase();
     }
 
-    public DpResult solveDpProblem(String problem, Object... args) {
-        return switch (problem.toLowerCase()) {
-            case "fibonacci" -> new DpResult(problem,
-                DynamicProgramming.fibTabulation((Integer) args[0]),
-                "O(n)", "O(1)");
-            case "knapsack01" -> new DpResult(problem,
-                DynamicProgramming.knapsack01((int[]) args[0], (int[]) args[1], (Integer) args[2]),
-                "O(n*W)", "O(n*W)");
-            case "lcs" -> new DpResult(problem,
-                DynamicProgramming.lcs((String) args[0], (String) args[1]),
-                "O(m*n)", "O(m*n)");
-            case "editdistance" -> new DpResult(problem,
-                DynamicProgramming.editDistance((String) args[0], (String) args[1]),
-                "O(m*n)", "O(m*n)");
-            case "coinchange" -> new DpResult(problem,
-                DynamicProgramming.coinChange((int[]) args[0], (Integer) args[1]),
-                "O(amount*coins)", "O(amount)");
+    public DpResult solveDpProblem(String problem, List<String> args) {
+        String normalizedProblem = Objects.requireNonNull(problem, "DP problem is required")
+            .toLowerCase(Locale.ROOT);
+        return switch (normalizedProblem) {
+            case "fibonacci" -> {
+                requireArity(args, 1, normalizedProblem);
+                int n = parseBoundedInt(args.get(0), "n", 0, 92);
+                yield new DpResult(problem, DynamicProgramming.fibTabulation(n), "O(n)", "O(1)");
+            }
+            case "knapsack01" -> {
+                requireArity(args, 3, normalizedProblem);
+                int[] weights = parseIntArray(args.get(0), "weights", 100);
+                int[] values = parseIntArray(args.get(1), "values", 100);
+                int capacity = parseBoundedInt(args.get(2), "capacity", 0, 10_000);
+                if (weights.length != values.length) {
+                    throw new IllegalArgumentException("weights and values must have the same length");
+                }
+                for (int weight : weights) {
+                    if (weight < 1 || weight > 10_000) {
+                        throw new IllegalArgumentException("weights must be between 1 and 10000");
+                    }
+                }
+                for (int value : values) {
+                    if (value < 0 || value > 100_000) {
+                        throw new IllegalArgumentException("values must be between 0 and 100000");
+                    }
+                }
+                yield new DpResult(problem,
+                    DynamicProgramming.knapsack01(weights, values, capacity), "O(n*W)", "O(n*W)");
+            }
+            case "lcs", "editdistance" -> {
+                requireArity(args, 2, normalizedProblem);
+                String first = requireBoundedText(args.get(0), "first string", 500);
+                String second = requireBoundedText(args.get(1), "second string", 500);
+                Object result = normalizedProblem.equals("lcs")
+                    ? DynamicProgramming.lcs(first, second)
+                    : DynamicProgramming.editDistance(first, second);
+                yield new DpResult(problem, result, "O(m*n)", "O(m*n)");
+            }
+            case "coinchange" -> {
+                requireArity(args, 2, normalizedProblem);
+                int[] coins = parseIntArray(args.get(0), "coins", 100);
+                for (int coin : coins) {
+                    if (coin < 1 || coin > 20_000) {
+                        throw new IllegalArgumentException("coins must be between 1 and 20000");
+                    }
+                }
+                int amount = parseBoundedInt(args.get(1), "amount", 0, 20_000);
+                yield new DpResult(problem, DynamicProgramming.coinChange(coins, amount),
+                    "O(amount*coins)", "O(amount)");
+            }
             default -> throw new IllegalArgumentException("Unknown DP problem: " + problem);
         };
+    }
+
+    private static void requireArity(List<String> args, int expected, String problem) {
+        if (args == null || args.size() != expected || args.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException(problem + " expects " + expected + " argument(s)");
+        }
+    }
+
+    private static int parseBoundedInt(String raw, String name, int min, int max) {
+        try {
+            int value = Integer.parseInt(raw.strip());
+            if (value < min || value > max) {
+                throw new IllegalArgumentException(name + " must be between " + min + " and " + max);
+            }
+            return value;
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(name + " must be an integer", ex);
+        }
+    }
+
+    private static String requireBoundedText(String value, String name, int maxLength) {
+        if (value == null || value.length() > maxLength) {
+            throw new IllegalArgumentException(name + " must not exceed " + maxLength + " characters");
+        }
+        return value;
+    }
+
+    private static int[] parseIntArray(String raw, String name, int maxLength) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException(name + " must be a comma-separated integer list");
+        }
+        String[] parts = raw.split(",", -1);
+        if (parts.length > maxLength) {
+            throw new IllegalArgumentException(name + " must contain at most " + maxLength + " values");
+        }
+        int[] values = new int[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            values[i] = parseBoundedInt(parts[i], name + "[" + i + "]", Integer.MIN_VALUE, Integer.MAX_VALUE);
+        }
+        return values;
     }
 
     @Cacheable(value = "algorithms", key = "#slug")
@@ -96,7 +198,7 @@ public class AlgorithmApplicationService {
         return algorithmRepository.findBySlug(slug);
     }
 
-    @Cacheable(value = "algorithms", key = "'category:' + #category + ':page:' + #pageable.pageNumber")
+    @Cacheable(value = "algorithms", key = "'category:' + #category + ':page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize + ':sort:' + #pageable.sort")
     public Page<Algorithm> findByCategory(Algorithm.Category category, Pageable pageable) {
         return algorithmRepository.findByCategory(category, pageable);
     }

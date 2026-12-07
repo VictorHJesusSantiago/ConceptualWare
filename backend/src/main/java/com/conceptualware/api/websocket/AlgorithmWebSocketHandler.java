@@ -13,6 +13,8 @@ import org.springframework.stereotype.Controller;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
 
 @Controller
@@ -21,11 +23,14 @@ public class AlgorithmWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(AlgorithmWebSocketHandler.class);
 
     private static final long MAX_DELAY_MS = 1_000L;
+    private static final long MAX_TOTAL_DELAY_MS = 2_000L;
     private static final int MAX_INPUT_SIZE = SortingAlgorithms.MAX_STEP_VISUALIZATION_SIZE;
+    private static final int MAX_CONCURRENT_EXECUTIONS = 8;
     private static final Pattern SAFE_SESSION_ID = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
 
     private final SimpMessagingTemplate messagingTemplate;
     private final Executor virtualThreadExecutor;
+    private final Semaphore executionSlots = new Semaphore(MAX_CONCURRENT_EXECUTIONS);
 
     public AlgorithmWebSocketHandler(SimpMessagingTemplate messagingTemplate,
                                      @Qualifier("virtualThreadExecutor") Executor virtualThreadExecutor) {
@@ -58,13 +63,30 @@ public class AlgorithmWebSocketHandler {
 
         long delayMs = Math.clamp(request.delayMs(), 0L, MAX_DELAY_MS);
 
-        virtualThreadExecutor.execute(() -> streamSteps(destination, request, delayMs));
+        if (!executionSlots.tryAcquire()) {
+            sendError(destination, "Limite de execuÃ§Ãµes simultÃ¢neas atingido");
+            return;
+        }
+
+        try {
+            virtualThreadExecutor.execute(() -> {
+                try {
+                    streamSteps(destination, request, delayMs);
+                } finally {
+                    executionSlots.release();
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            executionSlots.release();
+            sendError(destination, "ExecuÃ§Ã£o indisponÃ­vel; tente novamente");
+        }
     }
 
     private void streamSteps(String destination, ExecutionRequest request, long delayMs) {
         try {
             int[] arr = request.input().stream().mapToInt(Integer::intValue).toArray();
             List<SortStep> steps = collectSteps(request.algorithmSlug(), arr);
+            long frameDelayMs = Math.min(delayMs, MAX_TOTAL_DELAY_MS / Math.max(1, steps.size()));
 
             messagingTemplate.convertAndSend(destination,
                 Map.of("type", "START", "totalSteps", steps.size()));
@@ -78,7 +100,7 @@ public class AlgorithmWebSocketHandler {
                     "swapping",   frame.swapping(),
                     "array",      frame.array()
                 ));
-                Thread.sleep(delayMs);
+                if (frameDelayMs > 0) Thread.sleep(frameDelayMs);
             }
 
             messagingTemplate.convertAndSend(destination,
