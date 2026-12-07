@@ -1,29 +1,29 @@
-db = db.getSiblingDB('conceptualware');
+const database = db.getSiblingDB(process.env.MONGO_INITDB_DATABASE || 'conceptualware');
 
-db.createCollection('users');
-db.users.createIndex({ email: 1 },    { unique: true, name: 'idx_users_email' });
-db.users.createIndex({ username: 1 }, { unique: true, name: 'idx_users_username' });
-db.users.createIndex({ totalPoints: -1 }, { name: 'idx_users_leaderboard' });
-db.users.createIndex({ createdAt: -1 },   { name: 'idx_users_created' });
+database.createCollection('users');
+database.users.createIndex({ email: 1 },    { unique: true, name: 'idx_users_email' });
+database.users.createIndex({ username: 1 }, { unique: true, name: 'idx_users_username' });
+database.users.createIndex({ totalPoints: -1 }, { name: 'idx_users_leaderboard' });
+database.users.createIndex({ createdAt: -1 },   { name: 'idx_users_created' });
 
-db.createCollection('algorithms');
-db.algorithms.createIndex({ slug: 1 },       { unique: true, name: 'idx_algorithms_slug' });
-db.algorithms.createIndex({ category: 1 },   { name: 'idx_algorithms_category' });
-db.algorithms.createIndex({ difficulty: 1 }, { name: 'idx_algorithms_difficulty' });
-db.algorithms.createIndex({ tags: 1 },       { name: 'idx_algorithms_tags' });
-db.algorithms.createIndex(
+database.createCollection('algorithms');
+database.algorithms.createIndex({ slug: 1 },       { unique: true, name: 'idx_algorithms_slug' });
+database.algorithms.createIndex({ category: 1 },   { name: 'idx_algorithms_category' });
+database.algorithms.createIndex({ difficulty: 1 }, { name: 'idx_algorithms_difficulty' });
+database.algorithms.createIndex({ tags: 1 },       { name: 'idx_algorithms_tags' });
+database.algorithms.createIndex(
   { name: 'text', description: 'text', tags: 'text' },
   { name: 'idx_algorithms_fulltext', weights: { name: 10, tags: 5, description: 1 } }
 );
 
-db.createCollection('challenges');
-db.challenges.createIndex({ slug: 1 },       { unique: true, name: 'idx_challenges_slug' });
-db.challenges.createIndex({ difficulty: 1 }, { name: 'idx_challenges_difficulty' });
-db.challenges.createIndex({ category: 1 },   { name: 'idx_challenges_category' });
+database.createCollection('challenges');
+database.challenges.createIndex({ slug: 1 },       { unique: true, name: 'idx_challenges_slug' });
+database.challenges.createIndex({ difficulty: 1 }, { name: 'idx_challenges_difficulty' });
+database.challenges.createIndex({ category: 1 },   { name: 'idx_challenges_category' });
 
 const now = new Date();
 
-db.algorithms.insertMany([
+database.algorithms.insertMany([
   {
     _id: ObjectId(),
     slug: 'bubble-sort',
@@ -171,22 +171,21 @@ db.algorithms.insertMany([
   },
 ]);
 
-db.users.insertOne({
-  _id: ObjectId(),
-  username: 'admin',
-  email: 'admin@conceptualware.dev',
-  passwordHash: '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewYpfQN.bGFAQk3y',
-  roles: ['ADMIN', 'PREMIUM', 'USER'],
-  status: 'ACTIVE',
-  skillLevel: 'EXPERT',
-  totalPoints: 10000,
-  challengesSolved: 100,
-  completedConcepts: [],
-  currentStreak: 365,
-  longestStreak: 365,
-  refreshTokens: [],
-  createdAt: now,
-  updatedAt: now,
-});
 
-print('✓ ConceptualWare MongoDB initialized: indexes created, seed data inserted.');
+const appUsername = process.env.MONGO_APP_USERNAME;
+const appPassword = process.env.MONGO_APP_PASSWORD;
+if (!/^[A-Za-z0-9_]{1,64}$/.test(appUsername || '')) {
+  throw new Error('MONGO_APP_USERNAME must contain only letters, digits, and underscores');
+}
+if (!/^[A-Fa-f0-9]{64,}$/.test(appPassword || '')) {
+  throw new Error('MONGO_APP_PASSWORD must be at least 32 bytes of hexadecimal text');
+}
+if (!database.getUser(appUsername)) {
+  database.createUser({
+    user: appUsername,
+    pwd: appPassword,
+    roles: [{ role: 'readWrite', db: database.getName() }],
+  });
+}
+
+print('✓ ConceptualWare MongoDB initialized: least-privilege app user, indexes, and seed data created.');

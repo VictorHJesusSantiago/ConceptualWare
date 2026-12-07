@@ -2,13 +2,18 @@ spring:
   application:
     name: conceptualware-backend
 
+  mongodb:
+    uri: ${SPRING_MONGODB_URI:mongodb://localhost:27017/conceptualware}
+
   data:
     mongodb:
-      uri: ${SPRING_DATA_MONGODB_URI:mongodb://admin:secret@localhost:27017/conceptualware?authSource=admin}
       auto-index-creation: true
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
       timeout: 2000ms
       lettuce:
         pool:
@@ -52,7 +57,7 @@ spring:
     show-sql: false
   h2:
     console:
-      enabled: true
+      enabled: false
       path: /h2-console
 
   threads:
@@ -78,7 +83,7 @@ management:
         include: health,info,metrics,prometheus,loggers
   endpoint:
     health:
-      show-details: always
+      show-details: never
       probes:
         enabled: true
   metrics:
@@ -92,9 +97,11 @@ management:
       probability: 1.0
     propagation:
       type: w3c
-  otlp:
+  opentelemetry:
     tracing:
-      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://jaeger:4318}/v1/traces
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:${OTEL_EXPORTER_OTLP_ENDPOINT:http://jaeger:4318}/v1/traces}
 
 logging:
   level:
@@ -104,23 +111,20 @@ logging:
   pattern:
     console: >
       {"timestamp":"%d{yyyy-MM-dd'T'HH:mm:ss.SSSZ}","level":"%level","service":"conceptualware-backend",
-      "trace_id":"%X{trace_id:-none}","span_id":"%X{span_id:-none}",
+      "trace_id":"%X{trace_id:-none}","span_id":"%X{span_id:-none}","user_id":"%X{user_id:-none}",
       "logger":"%logger{36}","message":"%msg","thread":"%thread"}%n
   file:
     name: logs/conceptualware.log
 
 app:
   jwt:
-    secret: ${JWT_SECRET:dev-secret-change-in-production-must-be-256-bits}
+    secret: ${JWT_SECRET:}
     access-token-expiration: 900000
     refresh-token-expiration: 604800000
   csrf:
     secret: ${CSRF_SECRET:}
   cors:
-    allowed-origins:
-      - "http://localhost:3000"
-      - "http://localhost:5173"
-      - "${FRONTEND_URL:http://localhost:80}"
+    allowed-origin-patterns: "http://localhost:*,https://conceptualware.dev,https://www.conceptualware.dev,https://conceptualware.io,https://www.conceptualware.io,https://api.conceptualware.io"
   rate-limit:
     requests-per-minute: 60
     burst-capacity: 100
@@ -133,9 +137,8 @@ spring:
   config:
     activate:
       on-profile: test
-  data:
-    mongodb:
-      uri: mongodb://localhost:27017/conceptualware_test
+  mongodb:
+    uri: mongodb://localhost:27017/conceptualware_test
   cache:
     type: none
 
@@ -148,9 +151,8 @@ spring:
   config:
     activate:
       on-profile: prod
-  data:
-    mongodb:
-      uri: ${SPRING_DATA_MONGODB_URI}
+  mongodb:
+    uri: ${SPRING_MONGODB_URI}
   h2:
     console:
       enabled: false
@@ -165,6 +167,8 @@ app:
     secret: ${JWT_SECRET}
   csrf:
     secret: ${CSRF_SECRET}
+  cors:
+    allowed-origin-patterns: "https://conceptualware.dev,https://www.conceptualware.dev,https://conceptualware.io,https://www.conceptualware.io,https://api.conceptualware.io"
 
 logging:
   level:

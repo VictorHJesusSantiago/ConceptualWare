@@ -1,13 +1,10 @@
-de:
-  flapdoodle:
-    mongodb:
-      embedded:
-        version: 6.0.5
-
 spring:
+  mongodb:
+    uri: mongodb://localhost:27017/conceptualware-test
+    embedded:
+      version: 6.0.5
   data:
     mongodb:
-      uri: mongodb://localhost:27017/conceptualware-test
       auto-index-creation: false
     redis:
       host: localhost
@@ -25,17 +22,16 @@ spring:
       ddl-auto: none
     show-sql: false
 
+app:
+  jwt:
+    secret: test-only-jwt-signing-key-not-for-deployment
+
   h2:
     console:
       enabled: false
 
   cache:
     type: simple
-
-autoconfigure:
-  exclude:
-    - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
-    - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
 
 management:
   tracing:
