@@ -7,7 +7,7 @@ const BACKEND = process.env['BACKEND_URL'] ?? 'http://localhost:8080';
 
 router.get('/me', authenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const response = await axios.get(`${BACKEND}/api/v1/users/${req.user?.sub}`, {
+    const response = await axios.get(`${BACKEND}/api/v1/users/me`, {
       headers: { Authorization: req.headers['authorization'] ?? '' },
       timeout: 5_000,
     });
@@ -32,7 +32,7 @@ router.get('/leaderboard', async (req: Request, res: Response, next: NextFunctio
 
 router.get('/me/progress', authenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const response = await axios.get(`${BACKEND}/api/v1/users/${req.user?.sub}/progress`, {
+    const response = await axios.get(`${BACKEND}/api/v1/users/progress`, {
       headers: { Authorization: req.headers['authorization'] ?? '' },
       timeout: 5_000,
     });

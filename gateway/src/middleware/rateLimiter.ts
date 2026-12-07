@@ -16,40 +16,53 @@ interface CheckResult {
 }
 
 let redisClient: import('ioredis').Redis | null = null;
+let redisConnectPromise: Promise<import('ioredis').Redis | null> | null = null;
+let redisRetryAfter = 0;
 let redisAvailable = false;
 
 async function getRedisClient(): Promise<import('ioredis').Redis | null> {
   if (redisClient) return redisClient;
+  if (redisConnectPromise) return redisConnectPromise;
+  if (Date.now() < redisRetryAfter) return null;
 
   const redisUrl = process.env['REDIS_URL'];
   if (!redisUrl) return null;
 
-  try {
-    const { default: Redis } = await import('ioredis');
-    const client = new Redis(redisUrl, {
-      maxRetriesPerRequest: 1,
-      connectTimeout: 2000,
-      lazyConnect: true,
-    });
+  const connectionPromise = (async () => {
+    let client: import('ioredis').Redis | null = null;
+    try {
+      const { default: Redis } = await import('ioredis');
+      client = new Redis(redisUrl, {
+        maxRetriesPerRequest: 1,
+        connectTimeout: 2000,
+        lazyConnect: true,
+      });
 
-    await client.connect();
-    redisAvailable = true;
-    redisClient = client;
+      client.on('error', (e) => {
+        console.error('[rate-limiter] Redis error, falling back to in-memory:', e.message);
+        redisAvailable = false;
+      });
 
-    client.on('error', (e) => {
-      console.error('[rate-limiter] Redis error, falling back to in-memory:', e.message);
-      redisAvailable = false;
-    });
+      client.on('connect', () => {
+        redisAvailable = true;
+      });
 
-    client.on('connect', () => {
+      await client.connect();
       redisAvailable = true;
-    });
-
-    return client;
-  } catch (e) {
-    console.warn('[rate-limiter] Redis unavailable, using in-memory fallback:', (e as Error).message);
-    return null;
-  }
+      redisClient = client;
+      redisRetryAfter = 0;
+      return client;
+    } catch (e) {
+      redisRetryAfter = Date.now() + 5000;
+      client?.disconnect();
+      console.warn('[rate-limiter] Redis unavailable, using in-memory fallback:', (e as Error).message);
+      return null;
+    } finally {
+      redisConnectPromise = null;
+    }
+  })();
+  redisConnectPromise = connectionPromise;
+  return connectionPromise;
 }
 
 async function checkRedis(
@@ -70,6 +83,9 @@ async function checkRedis(
   pipeline.expire(key, expireSec);
 
   const results = await pipeline.exec();
+  if (!results || results.some(([error]) => error !== null)) {
+    throw new Error('Redis rate-limit pipeline failed');
+  }
   const count = (results?.[2]?.[1] as number) ?? 0;
 
   if (count > maxRequests) {
@@ -194,7 +210,8 @@ export function createRateLimiter(config: RateLimitConfig) {
         result = getInMemory(windowMs).check(key, maxRequests);
       }
     } catch {
-      result = { allowed: true, remaining: -1, retryAfter: 0, resetAt: Date.now() + windowMs };
+      redisAvailable = false;
+      result = getInMemory(windowMs).check(key, maxRequests);
     }
 
     res.setHeader('X-RateLimit-Limit', maxRequests);
