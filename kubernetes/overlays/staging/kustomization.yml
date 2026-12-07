@@ -6,6 +6,11 @@ namespace: conceptualware-staging
 resources:
   - ../../base
 
+secretGenerator:
+  - name: conceptualware-secrets
+    envs:
+      - secret.env
+
 images:
   - name: conceptualware/backend
     newTag: "staging-latest"
@@ -23,6 +28,16 @@ commonAnnotations:
   cost-center: "engineering-staging"
 
 patches:
+  - patch: |-
+      - op: replace
+        path: /metadata/name
+        value: conceptualware-staging
+    target:
+      group: ""
+      version: v1
+      kind: Namespace
+      name: conceptualware
+
   - patch: |-
       apiVersion: apps/v1
       kind: Deployment

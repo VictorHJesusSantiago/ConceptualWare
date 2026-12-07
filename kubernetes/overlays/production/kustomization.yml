@@ -6,6 +6,11 @@ namespace: conceptualware
 resources:
   - ../../base
 
+secretGenerator:
+  - name: conceptualware-secrets
+    envs:
+      - secret.env
+
 namePrefix: ""
 nameSuffix: ""
 
