@@ -62,9 +62,15 @@
     enabled: yes
 
 - name: Verify docker compose plugin
-  command: docker compose version
+  command: docker compose version --short
   register: compose_version
   changed_when: false
+
+- name: Require Docker Compose plugin 2.18 or newer
+  assert:
+    that:
+      - (compose_version.stdout | regex_replace('^v', '')) is version('2.18.0', '>=')
+    fail_msg: "The Compose v2 Ansible modules require Docker Compose plugin 2.18.0 or newer."
 
 - name: Display Docker Compose version
   debug:
