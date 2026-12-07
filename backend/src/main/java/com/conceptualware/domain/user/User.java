@@ -8,6 +8,9 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 @Document(collection = "users")
@@ -116,15 +119,27 @@ public class User extends AggregateRoot {
             String oldest = refreshTokens.keySet().stream().findFirst().orElse(null);
             if (oldest != null) refreshTokens.remove(oldest);
         }
-        refreshTokens.put(token, Instant.now().plusSeconds(604800));
+        refreshTokens.put(refreshTokenFingerprint(token), Instant.now().plusSeconds(604800));
     }
 
     public boolean isRefreshTokenValid(String token) {
-        Instant expiry = refreshTokens.get(token);
+        Instant expiry = refreshTokens.get(refreshTokenFingerprint(token));
         return expiry != null && Instant.now().isBefore(expiry);
     }
 
-    public void revokeRefreshToken(String token) { refreshTokens.remove(token); }
+    public void revokeRefreshToken(String token) {
+        refreshTokens.remove(refreshTokenFingerprint(token));
+    }
+
+    private static String refreshTokenFingerprint(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
+    }
 
     public void recordActivity() { this.lastActiveAt = Instant.now(); }
 

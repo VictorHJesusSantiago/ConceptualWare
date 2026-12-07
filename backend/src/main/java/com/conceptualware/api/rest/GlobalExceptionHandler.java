@@ -120,6 +120,8 @@ public class GlobalExceptionHandler {
 
     private String correlationIdOf(HttpServletRequest request) {
         String correlationId = request.getHeader(CORRELATION_HEADER);
-        return correlationId == null || correlationId.isBlank() ? "none" : correlationId;
+        return correlationId != null && correlationId.matches("[A-Za-z0-9._-]{1,64}")
+            ? correlationId
+            : "none";
     }
 }
