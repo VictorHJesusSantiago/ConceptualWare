@@ -18,7 +18,7 @@ metadata:
       add_header X-Frame-Options "DENY" always;
       add_header X-XSS-Protection "1; mode=block" always;
       add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-      add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline';" always;
+      add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" always;
 
     nginx.ingress.kubernetes.io/enable-cors: "true"
     nginx.ingress.kubernetes.io/cors-allow-origin: "https://conceptualware.io"
@@ -39,6 +39,13 @@ spec:
     - host: conceptualware.io
       http:
         paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 80
           - path: /
             pathType: Prefix
             backend:
@@ -57,14 +64,6 @@ spec:
                 name: gateway-service
                 port:
                   number: 80
-
-          - path: /ws
-            pathType: Prefix
-            backend:
-              service:
-                name: backend-service
-                port:
-                  number: 8080
 
           - path: /health
             pathType: Exact

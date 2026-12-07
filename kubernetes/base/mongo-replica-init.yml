@@ -1,0 +1,81 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mongo-replica-set-init
+  namespace: conceptualware
+  labels:
+    app: mongodb
+spec:
+  backoffLimit: 10
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: mongo-replica-set-init
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      containers:
+        - name: initialize-replica-set
+          image: mongo:7.0
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              for value in "$MONGO_APP_PASSWORD"; do
+                [ "${#value}" -ge 32 ] || { echo "Mongo application password must contain at least 32 characters" >&2; exit 1; }
+                case "$value" in *CHANGE_ME*|*REPLACE*) echo "Replace placeholder Mongo application secret before deployment" >&2; exit 1 ;; esac
+                case "$value" in *[!A-Fa-f0-9]*) echo "Mongo application password must be hexadecimal for safe URI/script use" >&2; exit 1 ;; esac
+              done
+              case "$MONGO_APP_USERNAME" in *[!A-Za-z0-9_]*|'') echo "Mongo application username must contain only letters, digits, and underscores" >&2; exit 1 ;; esac
+              mongo_args=(
+                --host mongodb-0.mongodb-service:27017
+                --username "$MONGO_INITDB_ROOT_USERNAME"
+                --password "$MONGO_INITDB_ROOT_PASSWORD"
+                --authenticationDatabase admin
+              )
+              until mongosh "${mongo_args[@]}" --quiet --eval 'db.adminCommand({ping: 1}).ok' >/dev/null 2>&1; do
+                sleep 2
+              done
+              if ! mongosh "${mongo_args[@]}" --quiet --eval 'rs.status().ok === 1' 2>/dev/null | grep -q true; then
+                mongosh "${mongo_args[@]}" --eval "rs.initiate({
+                  _id: 'rs0',
+                  members: [
+                    {_id: 0, host: 'mongodb-0.mongodb-service:27017'},
+                    {_id: 1, host: 'mongodb-1.mongodb-service:27017'},
+                    {_id: 2, host: 'mongodb-2.mongodb-service:27017'}
+                  ]
+                })"
+              fi
+              until mongosh "${mongo_args[@]}" --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; do
+                sleep 2
+              done
+              if ! mongosh "${mongo_args[@]}" --quiet --eval "db.getSiblingDB('conceptualware').getUser('$MONGO_APP_USERNAME') !== null" | grep -q true; then
+                mongosh "${mongo_args[@]}" --eval "db.getSiblingDB('conceptualware').createUser({
+                  user: '$MONGO_APP_USERNAME',
+                  pwd: '$MONGO_APP_PASSWORD',
+                  roles: [{role: 'readWrite', db: 'conceptualware'}]
+                })"
+              fi
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: MONGO_ROOT_USERNAME
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: MONGO_ROOT_PASSWORD
+            - name: MONGO_APP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: MONGO_APP_USERNAME
+            - name: MONGO_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: MONGO_APP_PASSWORD

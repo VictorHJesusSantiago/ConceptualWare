@@ -75,16 +75,13 @@ spec:
                 configMapKeyRef:
                   name: conceptualware-config
                   key: BACKEND_URL
-            - name: REDIS_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: conceptualware-config
-                  key: REDIS_URL
-            - name: JWT_SECRET
+            - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: conceptualware-secrets
-                  key: jwt-secret
+                  key: REDIS_PASSWORD
+            - name: REDIS_URL
+              value: "redis://:$(REDIS_PASSWORD)@redis-service:6379"
             - name: RATE_LIMIT_WINDOW_MS
               value: "60000"
             - name: RATE_LIMIT_MAX
