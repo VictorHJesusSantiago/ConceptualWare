@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -32,6 +33,7 @@ public class CoreConceptsController {
 
     private static final int MAX_COLLECTION_SIZE = 10_000;
     private static final int MAX_TEXT_LENGTH = 100_000;
+    private final java.util.concurrent.Semaphore expensiveDemoSlots = new java.util.concurrent.Semaphore(4);
 
     public record EdgeDto(@Min(0) @Max(999) int from, @Min(0) @Max(999) int to, double weight) {}
 
@@ -154,36 +156,47 @@ public class CoreConceptsController {
     }
 
     public record AhoCorasickRequest(
-        @NotBlank @Size(max = MAX_TEXT_LENGTH) String text,
-        @NotNull @Size(max = 1000) List<@NotBlank @Size(max = 500) String> patterns
+        @NotBlank @Size(max = 20_000) String text,
+        @NotNull @Size(max = 100) List<@NotBlank @Size(max = 500) String> patterns
     ) {}
 
     @PostMapping("/strings/aho-corasick")
     public ResponseEntity<Map<String, List<Integer>>> ahoCorasick(@Valid @RequestBody AhoCorasickRequest req) {
         var automaton = new StringAlgorithms.AhoCorasick(req.patterns());
-        return ResponseEntity.ok(automaton.search(req.text()));
+        return ResponseEntity.ok(automaton.search(req.text(), 10_000));
     }
 
     public record ThreadBenchmarkRequest(
-        @Min(1) @Max(2_000) int taskCount,
-        @Min(0) @Max(50) int simulatedIoMillis,
-        @Min(1) @Max(64) int platformPoolSize
+        @Min(1) @Max(200) int taskCount,
+        @Min(0) @Max(25) int simulatedIoMillis,
+        @Min(8) @Max(64) int platformPoolSize
     ) {}
 
     @PostMapping("/concurrency/thread-benchmark")
     public ResponseEntity<Map<String, ConcurrencyUtils.ThreadBenchmarkResult>> threadBenchmark(
             @Valid @RequestBody ThreadBenchmarkRequest req) throws InterruptedException {
-        var virtual  = ConcurrencyUtils.benchmarkVirtualThreads(req.taskCount(), req.simulatedIoMillis());
-        var platform = ConcurrencyUtils.benchmarkPlatformThreads(req.taskCount(), req.simulatedIoMillis(), req.platformPoolSize());
-        return ResponseEntity.ok(Map.of("virtual", virtual, "platform", platform));
+        if (!expensiveDemoSlots.tryAcquire()) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Playground execution limit reached");
+        }
+        try {
+            var virtual  = ConcurrencyUtils.benchmarkVirtualThreads(req.taskCount(), req.simulatedIoMillis());
+            var platform = ConcurrencyUtils.benchmarkPlatformThreads(req.taskCount(), req.simulatedIoMillis(), req.platformPoolSize());
+            return ResponseEntity.ok(Map.of("virtual", virtual, "platform", platform));
+        } finally {
+            expensiveDemoSlots.release();
+        }
     }
 
     public record FanOutRequest(
-        @NotNull @Size(min = 1, max = 100) List<@NotNull @Min(0) @Max(1000) Integer> delaysMillis
+        @NotNull @Size(min = 1, max = 50) List<@NotNull @Min(0) @Max(500) Integer> delaysMillis
     ) {}
 
     @PostMapping("/concurrency/structured-fan-out")
     public ResponseEntity<List<Integer>> structuredFanOut(@Valid @RequestBody FanOutRequest req) {
+        if (!expensiveDemoSlots.tryAcquire()) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Playground execution limit reached");
+        }
+        try {
         List<Callable<Integer>> tasks = req.delaysMillis().stream()
             .<Callable<Integer>>map(delay -> () -> {
                 Thread.sleep(delay);
@@ -197,6 +210,9 @@ public class CoreConceptsController {
         } catch (Exception ex) {
             log.warn("Falha no fan-out estruturado", ex);
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Falha ao executar as tarefas");
+        }
+        } finally {
+            expensiveDemoSlots.release();
         }
     }
 
@@ -225,6 +241,7 @@ public class CoreConceptsController {
                                        @NotBlank @Size(max = 2000) String payload) {}
 
     @PostMapping("/patterns/outbox")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UUID> outboxAppend(
             @Valid @RequestBody OutboxAppendRequest req,
             @RequestHeader(value = "Idempotency-Key", required = false)
@@ -251,11 +268,13 @@ public class CoreConceptsController {
     }
 
     @GetMapping("/patterns/outbox/pending")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ArchitecturalPatterns.OutboxMessage>> outboxPending() {
         return ResponseEntity.ok(outboxTable.pendingMessages());
     }
 
     @PostMapping("/patterns/outbox/{id}/publish")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> outboxPublish(@PathVariable UUID id) {
         outboxTable.markPublished(id);
         return ResponseEntity.noContent().build();

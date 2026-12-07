@@ -33,10 +33,20 @@ public class SecurityController {
     @PostMapping("/csp-report")
     public ResponseEntity<Void> cspReport(@RequestBody(required = false) Map<String, Object> report,
                                            HttpServletRequest request) {
-        String detail = report != null ? String.valueOf(report.get("csp-report")) : "empty-report";
+        Object rawReport = report == null ? null : report.get("csp-report");
+        Map<?, ?> fields = rawReport instanceof Map<?, ?> map ? map : Map.of();
+        String directive = safeCspField(fields.get("violated-directive"));
+        String blockedUri = safeCspField(fields.get("blocked-uri"));
+        String detail = "directive=" + directive + "; blockedUri=" + blockedUri;
         log.warn("CSP violation reported from {}: {}", request.getRemoteAddr(), detail);
         auditService.record(SecurityAuditService.EventType.CSP_VIOLATION, request.getRemoteAddr(), detail);
         return ResponseEntity.noContent().build();
+    }
+
+    private String safeCspField(Object value) {
+        if (!(value instanceof String text)) return "unknown";
+        String sanitized = text.replaceAll("[\\p{Cntrl}]", " ").strip();
+        return sanitized.substring(0, Math.min(sanitized.length(), 200));
     }
 
     @GetMapping("/audit")

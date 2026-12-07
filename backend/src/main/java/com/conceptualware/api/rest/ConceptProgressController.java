@@ -2,6 +2,9 @@ package com.conceptualware.api.rest;
 
 import com.conceptualware.application.ConceptProgressApplicationService;
 import com.conceptualware.domain.progress.ConceptProgress;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -18,11 +21,13 @@ public class ConceptProgressController {
 
     private final ConceptProgressApplicationService progressService;
 
-    public record CompleteConceptRequest(@NotBlank String conceptSlug) {}
+    public record CompleteConceptRequest(
+        @NotBlank @Size(max = 100) @Pattern(regexp = "^[a-z0-9]+(?:-[a-z0-9]+)*$") String conceptSlug
+    ) {}
 
     @PostMapping("/complete")
     public ResponseEntity<ConceptProgress> completeConcept(
-            Principal principal, @RequestBody CompleteConceptRequest request) {
+            Principal principal, @Valid @RequestBody CompleteConceptRequest request) {
         ConceptProgress progress = progressService.recordCompletion(principal.getName(), request.conceptSlug());
         return ResponseEntity.ok(progress);
     }
@@ -34,7 +39,9 @@ public class ConceptProgressController {
 
     @GetMapping("/me/eligibility")
     public ResponseEntity<Map<String, Boolean>> eligibility(Principal principal) {
-        return ResponseEntity.ok(Map.of("eligibleForCertificate",
-            progressService.isEligibleForCertificate(principal.getName())));
+        return ResponseEntity.ok(Map.of(
+            "eligibleForCertificate", progressService.isEligibleForCertificate(principal.getName()),
+            "verificationAvailable", false
+        ));
     }
 }

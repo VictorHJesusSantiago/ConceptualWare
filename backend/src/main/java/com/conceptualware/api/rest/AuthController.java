@@ -14,7 +14,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Map;
 import java.util.Set;
 
 @RestController
@@ -29,8 +28,8 @@ public class AuthController {
     private final SecurityAuditService securityAuditService;
 
     @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public RegistrationResponse register(@Valid @RequestBody RegisterRequest request) {
         boolean emailExists    = userRepository.existsByEmail(request.email());
         boolean usernameExists = userRepository.existsByUsername(request.username());
         if (emailExists || usernameExists)
@@ -42,7 +41,8 @@ public class AuthController {
         userRepository.save(user);
 
         log.info("User registered: username={}", request.username());
-        return generateTokens(user);
+        return new RegistrationResponse(
+            "Registration saved. An administrator must verify the email and activate the account before sign-in.");
     }
 
     @PostMapping("/login")
@@ -79,8 +79,8 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public AuthResponse refresh(@RequestBody Map<String, String> body) {
-        String refreshToken = body.get("refreshToken");
+    public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        String refreshToken = request.refreshToken();
         if (refreshToken == null || !jwtService.validateToken(refreshToken)
                 || !jwtService.isRefreshToken(refreshToken))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
@@ -88,6 +88,9 @@ public class AuthController {
         String userId = jwtService.extractUserId(refreshToken);
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+
+        if (!user.isActive())
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Account is not active");
 
         if (!user.isRefreshTokenValid(refreshToken))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token revoked");
@@ -98,10 +101,8 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@RequestBody Map<String, String> body) {
-        String refreshToken = body.get("refreshToken");
-        if (refreshToken == null) return ResponseEntity.badRequest().build();
-
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {
+        String refreshToken = request.refreshToken();
         if (jwtService.validateToken(refreshToken) && jwtService.isRefreshToken(refreshToken)) {
             String userId = jwtService.extractUserId(refreshToken);
             userRepository.findById(userId).ifPresent(user -> {
@@ -125,7 +126,7 @@ public class AuthController {
     }
 
     public record RegisterRequest(
-        @NotBlank @Email String email,
+        @NotBlank @Email @Size(max = 254) String email,
         @NotBlank @Size(min = 3, max = 50) @Pattern(regexp = "^[a-zA-Z0-9_-]+$") String username,
         @NotBlank
         @Size(min = 8, max = 128)
@@ -136,8 +137,12 @@ public class AuthController {
     ) {}
 
     public record LoginRequest(
-        @NotBlank @Email String email,
-        @NotBlank String password
+        @NotBlank @Email @Size(max = 254) String email,
+        @NotBlank @Size(max = 128) String password
+    ) {}
+
+    public record RefreshRequest(
+        @NotBlank @Size(max = 4096) String refreshToken
     ) {}
 
     public record AuthResponse(
@@ -146,4 +151,6 @@ public class AuthController {
         String userId,
         String username
     ) {}
+
+    public record RegistrationResponse(String message) {}
 }
