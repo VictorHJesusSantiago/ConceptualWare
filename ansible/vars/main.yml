@@ -20,6 +20,7 @@ java_heap_min: "512m"
 java_heap_max: "2g"
 java_gc: "G1GC"
 
+# Shared managed endpoints: do not substitute per-app-node database containers.
 mongodb_host: mongodb-service
 mongodb_port: 27017
 mongodb_database: conceptualware
@@ -28,7 +29,7 @@ mongodb_replica_set: rs0
 redis_host: redis-service
 redis_port: 6379
 
-health_check_url: "http://localhost:{{ backend_port }}/actuator/health"
+health_check_url: "http://{{ ansible_host }}:{{ backend_port }}/actuator/health"
 health_check_retries: 30
 health_check_delay: 10
 

@@ -1,3 +1,5 @@
+limit_req_zone $binary_remote_addr zone=api_limit:10m rate=100r/m;
+
 upstream gateway_api {
     least_conn;
 
@@ -13,10 +15,10 @@ upstream gateway_api {
     keepalive_timeout 60s;
 }
 
-upstream gateway_ws {
-    ip_hash;
+upstream frontend_ui {
+    least_conn;
 
     {% for host in groups['app_servers'] %}
-    server {{ hostvars[host]['ansible_host'] }}:{{ gateway_port }};
+    server {{ hostvars[host]['ansible_host'] }}:{{ frontend_port }};
     {% endfor %}
 }
