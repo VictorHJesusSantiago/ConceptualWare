@@ -85,25 +85,45 @@ public class SortingAlgorithms {
     }
 
     private static void quickSortHelper(int[] a, int low, int high) {
-        if (low < high) {
-            int p = partition(a, low, high);
-            quickSortHelper(a, low, p - 1);
-            quickSortHelper(a, p + 1, high);
+        while (low < high) {
+            int[] equalRange = partition(a, low, high);
+            int leftSize = equalRange[0] - low;
+            int rightSize = high - equalRange[1];
+            if (leftSize < rightSize) {
+                quickSortHelper(a, low, equalRange[0] - 1);
+                low = equalRange[1] + 1;
+            } else {
+                quickSortHelper(a, equalRange[1] + 1, high);
+                high = equalRange[0] - 1;
+            }
         }
     }
 
-    private static int partition(int[] a, int low, int high) {
+    private static int[] partition(int[] a, int low, int high) {
         int mid = low + (high - low) / 2;
-        if (a[mid] < a[low]) swap(a, low, mid);
-        if (a[high] < a[low]) swap(a, low, high);
-        if (a[mid] < a[high]) swap(a, mid, high);
-        int pivot = a[high];
-        int i = low - 1;
-        for (int j = low; j < high; j++) {
-            if (a[j] <= pivot) { i++; swap(a, i, j); }
+        int pivot = medianOfThree(a[low], a[mid], a[high]);
+        int less = low;
+        int current = low;
+        int greater = high;
+        while (current <= greater) {
+            if (a[current] < pivot) {
+                swap(a, less++, current++);
+            } else if (a[current] > pivot) {
+                swap(a, current, greater--);
+            } else {
+                current++;
+            }
         }
-        swap(a, i + 1, high);
-        return i + 1;
+        return new int[]{less, greater};
+    }
+
+    private static int medianOfThree(int first, int second, int third) {
+        if (first < second) {
+            if (second < third) return second;
+            return first < third ? third : first;
+        }
+        if (first < third) return first;
+        return second < third ? third : second;
     }
 
     public static int[] heapSort(int[] arr) {

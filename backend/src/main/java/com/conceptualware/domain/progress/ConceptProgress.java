@@ -18,6 +18,8 @@ import java.util.Set;
 @NoArgsConstructor
 public class ConceptProgress extends AggregateRoot {
 
+    private static final int MAX_HISTORY_ENTRIES = 1_000;
+
     public record ProgressEntry(String conceptSlug, int attemptNumber, boolean completed, Instant recordedAt) {}
 
     private String userId;
@@ -46,7 +48,8 @@ public class ConceptProgress extends AggregateRoot {
     }
 
     public void recordConceptCompleted(String conceptSlug) {
-        if (conceptSlug == null || conceptSlug.isBlank()) {
+        if (conceptSlug == null || conceptSlug.length() > 100
+                || !conceptSlug.matches("^[a-z0-9]+(?:-[a-z0-9]+)*$")) {
             throw new IllegalArgumentException("conceptSlug é obrigatório");
         }
         int attemptNumber = (int) history.stream()
@@ -54,6 +57,10 @@ public class ConceptProgress extends AggregateRoot {
             .count() + 1;
 
         boolean alreadyCompleted = completedConcepts.contains(conceptSlug);
+        if (!alreadyCompleted && completedConcepts.size() >= totalConceptsInCatalog) {
+            throw new IllegalArgumentException("The concept catalog completion limit has been reached");
+        }
+        if (history.size() >= MAX_HISTORY_ENTRIES) history.remove(0);
         history.add(new ProgressEntry(conceptSlug, attemptNumber, !alreadyCompleted, Instant.now()));
 
         if (!alreadyCompleted) {
