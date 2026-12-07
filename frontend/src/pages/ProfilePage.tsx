@@ -4,17 +4,19 @@ import { useAuthStore } from '../store/index.js';
 import { userApi } from '../services/api.js';
 
 export default function ProfilePage(): React.ReactElement {
-  const { user, logout } = useAuthStore();
+  const { user, logout, sessionUserId } = useAuthStore();
 
   const { data: profile } = useQuery({
-    queryKey: ['me'],
+    queryKey: ['me', sessionUserId],
     queryFn: userApi.me,
+    enabled: Boolean(sessionUserId),
     staleTime: 60_000,
   });
 
   const { data: progress } = useQuery({
-    queryKey: ['progress'],
+    queryKey: ['progress', sessionUserId],
     queryFn: userApi.progress,
+    enabled: Boolean(sessionUserId),
     staleTime: 120_000,
   });
 

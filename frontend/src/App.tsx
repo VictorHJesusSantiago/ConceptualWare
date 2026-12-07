@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuthStore } from './store/index.js';
@@ -46,9 +46,22 @@ function PageLoader(): React.ReactElement {
 
 export default function App(): React.ReactElement {
   const silentRefresh = useAuthStore(s => s.silentRefresh);
+  const isAuthenticated = useAuthStore(s => s.isAuthenticated);
+  const sessionUserId = useAuthStore(s => s.sessionUserId);
   const accessToken   = useAuthStore(s => s.accessToken);
   const refreshToken  = useAuthStore(s => s.refreshToken);
   const [initializing, setInitializing] = useState(!!refreshToken && !accessToken);
+  const previousSession = useRef({ isAuthenticated, sessionUserId });
+
+  useEffect(() => {
+    const previous = previousSession.current;
+    const sessionEnded = previous.isAuthenticated && !isAuthenticated;
+    const accountChanged = previous.sessionUserId !== null
+      && sessionUserId !== null
+      && previous.sessionUserId !== sessionUserId;
+    if (sessionEnded || accountChanged) queryClient.clear();
+    previousSession.current = { isAuthenticated, sessionUserId };
+  }, [isAuthenticated, sessionUserId]);
 
   useEffect(() => {
     if (!refreshToken || accessToken) {

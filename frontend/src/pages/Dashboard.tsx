@@ -38,11 +38,13 @@ function AlgorithmRow({ algo }: { algo: Algorithm }) {
 
 export default function Dashboard(): React.ReactElement {
   const user = useAuthStore(s => s.user);
+  const sessionUserId = useAuthStore(s => s.sessionUserId);
   const recentlyViewed = useAlgorithmStore(s => s.recentlyViewed);
 
   const { data: profile } = useQuery({
-    queryKey: ['me'],
+    queryKey: ['me', sessionUserId],
     queryFn: userApi.me,
+    enabled: Boolean(sessionUserId),
     staleTime: 60_000,
   });
 
