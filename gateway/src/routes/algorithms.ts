@@ -3,7 +3,7 @@ import { z } from 'zod';
 import axios from 'axios';
 import { authenticate, optionalAuth } from '../middleware/auth.js';
 import { algorithmExecutionLimiter } from '../middleware/rateLimiter.js';
-import { memoize, pipe } from '../utils/functional.js';
+import { pipe } from '../utils/functional.js';
 import { Category, Difficulty, AlgoSlug, ok, err } from '../types/index.js';
 import { cacheResponse } from '../middleware/responseCache.js';
 import { getCircuitBreaker, CircuitOpenError } from '../middleware/circuitBreaker.js';
@@ -22,9 +22,9 @@ const ListSchema = z.object({
                      'STRING','GREEDY','DIVIDE_AND_CONQUER','BACKTRACKING',
                      'MATHEMATICAL','DATA_STRUCTURES','COMPRESSION','CRYPTOGRAPHY']).optional(),
   difficulty: z.enum(['EASY','MEDIUM','HARD','EXPERT']).optional(),
-  page: z.coerce.number().int().min(0).default(0),
+  page: z.coerce.number().int().min(0).max(10_000).default(0),
   size: z.coerce.number().int().min(1).max(100).default(20),
-  sort: z.string().default('name'),
+  sort: z.enum(['name', 'category', 'difficulty', 'createdAt', 'viewCount', 'averageRating']).default('name'),
   order: z.enum(['asc','desc']).default('asc'),
 });
 
@@ -34,17 +34,19 @@ const SearchSchema = z.object({
   size: z.coerce.number().int().min(1).max(50).default(10),
 });
 
-const fetchAlgorithm = memoize(async (slug: string) => {
-  const res = await axios.get(`${BACKEND}/api/v1/algorithms/${slug}`, { timeout: 5000 });
+const AlgorithmSlugSchema = z.string().min(1).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
+const fetchAlgorithm = async (slug: string) => {
+  const res = await axios.get(`${BACKEND}/api/v1/algorithms/${encodeURIComponent(slug)}`, { timeout: 5000 });
   return res.data;
-});
+};
 
 router.get('/', optionalAuth, cacheResponse(60_000), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const params = ListSchema.parse(req.query);
     const response = await backendCircuit.execute(() =>
       axios.get(`${BACKEND}/api/v1/algorithms`, {
-        params,
+        params: { ...params, sortBy: params.sort, direction: params.order },
         timeout: 5000,
         headers: forwardedHeaders(req),
       })
@@ -74,7 +76,7 @@ router.get('/search', optionalAuth, async (req: Request, res: Response, next: Ne
 
 router.get('/:slug', optionalAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const slug = z.string().min(1).max(100).parse(req.params['slug']);
+    const slug = AlgorithmSlugSchema.parse(req.params['slug']);
     const data = await fetchAlgorithm(slug as AlgoSlug);
     res.json(data);
   } catch (error) {
@@ -94,7 +96,10 @@ router.post('/:slug/execute',
         `${BACKEND}/api/v1/algorithms/${slug}/execute`,
         body,
         {
-          headers: { 'X-User-ID': req.user?.sub ?? 'anonymous' },
+          headers: {
+            Authorization: req.headers['authorization'] ?? '',
+            ...forwardedHeaders(req),
+          },
           timeout: 10_000,
         }
       );
@@ -107,7 +112,7 @@ router.post('/:slug/execute',
 
 router.get('/:slug/complexity', optionalAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const slug = req.params['slug'] ?? '';
+    const slug = AlgorithmSlugSchema.parse(req.params['slug'] ?? '');
     const algo = await fetchAlgorithm(slug);
 
     const complexityInfo = pipe<Record<string, unknown>>(

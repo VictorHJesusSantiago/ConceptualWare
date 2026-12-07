@@ -94,7 +94,8 @@ export function errorHandler(
     return;
   }
 
-  console.error('Unhandled error:', error);
+  const errorName = error instanceof Error ? error.name : typeof error;
+  console.error({ requestId, errorName }, 'Unhandled gateway error');
   res.status(500).json({
     error: {
       code: 'INTERNAL_ERROR',

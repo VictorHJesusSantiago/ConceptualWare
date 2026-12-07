@@ -12,7 +12,9 @@ declare global {
 
 export function correlationId(req: Request, res: Response, next: NextFunction): void {
   const incoming = req.headers['x-correlation-id'];
-  const id = typeof incoming === 'string' && incoming.length > 0 ? incoming : randomUUID();
+  const id = typeof incoming === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(incoming)
+    ? incoming
+    : randomUUID();
 
   req.correlationId = id;
   res.setHeader('X-Correlation-ID', id);
