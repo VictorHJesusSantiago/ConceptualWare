@@ -26,31 +26,43 @@ spec:
         app: mongodb
 
     spec:
+      automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
 
       initContainers:
-        - name: mongo-init
-          image: mongo:7.0
-          command:
-            - bash
-            - -c
+        - name: prepare-mongo-keyfile
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
             - |
-              if [[ "${HOSTNAME}" == "mongodb-0" ]]; then
-                sleep 10
-                mongosh --host localhost:27017 --eval "
-                  rs.initiate({
-                    _id: 'rs0',
-                    members: [
-                      {_id:0, host:'mongodb-0.mongodb-service.conceptualware.svc.cluster.local:27017'},
-                      {_id:1, host:'mongodb-1.mongodb-service.conceptualware.svc.cluster.local:27017'},
-                      {_id:2, host:'mongodb-2.mongodb-service.conceptualware.svc.cluster.local:27017'}
-                    ]
-                  })
-                "
-              fi
-          resources:
-            requests: { cpu: "50m", memory: "64Mi" }
-            limits:   { cpu: "100m", memory: "128Mi" }
+              set -eu
+              for value in "$MONGO_ROOT_PASSWORD" "$MONGO_REPLICA_KEY"; do
+                [ "${#value}" -ge 32 ] || { echo "Mongo secrets must contain at least 32 characters" >&2; exit 1; }
+                case "$value" in *CHANGE_ME*|*REPLACE*) echo "Replace placeholder Mongo secrets before deployment" >&2; exit 1 ;; esac
+              done
+              cp /source/keyfile /keyfile/keyfile
+              chown 999:999 /keyfile/keyfile
+              chmod 0400 /keyfile/keyfile
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: mongo-key-source
+              mountPath: /source
+              readOnly: true
+            - name: mongo-keyfile
+              mountPath: /keyfile
+          env:
+            - name: MONGO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: MONGO_ROOT_PASSWORD
+            - name: MONGO_REPLICA_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: MONGO_REPLICA_KEY
 
       containers:
         - name: mongodb
@@ -58,6 +70,8 @@ spec:
           args:
             - "--replSet"
             - "rs0"
+            - "--keyFile"
+            - "/etc/mongo-keyfile/keyfile"
             - "--bind_ip_all"
             - "--wiredTigerCacheSizeGB"
             - "1"
@@ -92,6 +106,19 @@ spec:
               mountPath: /data/db
             - name: mongodb-config
               mountPath: /data/configdb
+            - name: mongo-keyfile
+              mountPath: /etc/mongo-keyfile
+              readOnly: true
+
+      volumes:
+        - name: mongo-key-source
+          secret:
+            secretName: conceptualware-secrets
+            items:
+              - key: MONGO_REPLICA_KEY
+                path: keyfile
+        - name: mongo-keyfile
+          emptyDir: {}
 
   volumeClaimTemplates:
     - metadata:
@@ -134,10 +161,27 @@ spec:
         app: redis
 
     spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: validate-redis-password
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              [ "${#REDIS_PASSWORD}" -ge 32 ] || { echo "REDIS_PASSWORD must contain at least 32 characters" >&2; exit 1; }
+              case "$REDIS_PASSWORD" in *CHANGE_ME*|*REPLACE*) echo "Replace placeholder Redis secret before deployment" >&2; exit 1 ;; esac
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: REDIS_PASSWORD
       containers:
         - name: redis
           image: redis:7.2-alpine
           args:
+            - "--requirepass"
+            - "$(REDIS_PASSWORD)"
             - "--appendonly"
             - "yes"
             - "--appendfsync"
@@ -146,6 +190,17 @@ spec:
             - "512mb"
             - "--maxmemory-policy"
             - "allkeys-lru"
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: REDIS_PASSWORD
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: conceptualware-secrets
+                  key: REDIS_PASSWORD
           ports:
             - containerPort: 6379
               name: redis
