@@ -140,14 +140,6 @@ output "dynamodb_table_name" {
 }
 
 output "backend_config" {
-  description = "Paste this into terraform/main.tf backend block"
-  value = <<-EOT
-    backend "s3" {
-      bucket         = "${aws_s3_bucket.terraform_state.bucket}"
-      key            = "conceptualware/terraform.tfstate"
-      region         = "${var.aws_region}"
-      encrypt        = true
-      dynamodb_table = "${aws_dynamodb_table.terraform_locks.name}"
-    }
-  EOT
+  description = "Run this command from the terraform directory after applying the bootstrap"
+  value = "terraform init -backend-config=\"bucket=${aws_s3_bucket.terraform_state.bucket}\" -backend-config=\"key=${var.project}/${var.environment}/terraform.tfstate\" -backend-config=\"region=${var.aws_region}\" -backend-config=\"encrypt=true\" -backend-config=\"dynamodb_table=${aws_dynamodb_table.terraform_locks.name}\""
 }

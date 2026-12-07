@@ -6,23 +6,9 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.30"
     }
-    kubernetes = {
-      source  = "hashicorp/kubernetes"
-      version = "~> 2.25"
-    }
-    helm = {
-      source  = "hashicorp/helm"
-      version = "~> 2.12"
-    }
   }
 
   backend "s3" {
-    bucket         = "conceptualware-terraform-state"
-    key            = "prod/terraform.tfstate"
-    region         = "us-east-1"
-    encrypt        = true
-    kms_key_id     = "alias/terraform-state"
-    dynamodb_table = "terraform-state-lock"
   }
 }
 
@@ -79,7 +65,7 @@ module "eks" {
   version = "~> 20.0"
 
   cluster_name    = local.cluster_name
-  cluster_version = "1.29"
+  cluster_version = "1.37"
 
   vpc_id     = module.vpc.vpc_id
   subnet_ids = module.vpc.private_subnets
@@ -94,7 +80,7 @@ module "eks" {
 
   eks_managed_node_groups = {
     general = {
-      instance_types = ["m6i.xlarge"]
+      instance_types = var.eks_node_instance_types
       min_size       = 2
       max_size       = 10
       desired_size   = 3
@@ -175,12 +161,32 @@ resource "aws_db_instance" "analytics" {
 
   performance_insights_enabled = true
   monitoring_interval          = 60
+  monitoring_role_arn          = aws_iam_role.rds_monitoring.arn
+  depends_on                   = [aws_iam_role_policy_attachment.rds_monitoring]
 
   deletion_protection = var.environment == "prod"
 
   tags = {
     Name = "conceptualware-analytics-${var.environment}"
   }
+}
+
+resource "aws_iam_role" "rds_monitoring" {
+  name = "conceptualware-rds-monitoring-${var.environment}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = { Service = "monitoring.rds.amazonaws.com" }
+      Action = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "rds_monitoring" {
+  role       = aws_iam_role.rds_monitoring.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
 }
 
 resource "random_password" "rds" {
@@ -253,10 +259,22 @@ resource "aws_s3_bucket_lifecycle_configuration" "ml_models" {
   }
 }
 
-resource "aws_kms_key" "eks"     { description = "EKS secrets encryption" }
-resource "aws_kms_key" "rds"     { description = "RDS storage encryption" }
-resource "aws_kms_key" "s3"      { description = "S3 bucket encryption" }
-resource "aws_kms_key" "secrets" { description = "Secrets Manager encryption" }
+resource "aws_kms_key" "eks" {
+  description         = "EKS secrets encryption"
+  enable_key_rotation = true
+}
+resource "aws_kms_key" "rds" {
+  description         = "RDS storage encryption"
+  enable_key_rotation = true
+}
+resource "aws_kms_key" "s3" {
+  description         = "S3 bucket encryption"
+  enable_key_rotation = true
+}
+resource "aws_kms_key" "secrets" {
+  description         = "Secrets Manager encryption"
+  enable_key_rotation = true
+}
 
 module "vpc_cni_irsa" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
