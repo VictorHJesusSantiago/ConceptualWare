@@ -14,7 +14,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 @RestController
@@ -23,17 +24,25 @@ import java.util.concurrent.CompletableFuture;
 @Slf4j
 public class AlgorithmController {
 
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+        "name", "category", "difficulty", "createdAt", "viewCount", "averageRating");
+    private static final int MAX_EXECUTION_INPUT_SIZE = 10_000;
+    private static final int MAX_QUADRATIC_INPUT_SIZE = 1_000;
+
     private final AlgorithmApplicationService algorithmService;
 
     @GetMapping
     public ResponseEntity<Page<Algorithm>> listAlgorithms(
         @RequestParam(required = false) Algorithm.Category category,
         @RequestParam(required = false) Algorithm.Difficulty difficulty,
-        @RequestParam(defaultValue = "0") @Min(0) int page,
+        @RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
         @RequestParam(defaultValue = "name") String sortBy,
         @RequestParam(defaultValue = "asc") String direction
     ) {
+        if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported sort field");
+        }
         Sort sort = direction.equalsIgnoreCase("desc")
             ? Sort.by(sortBy).descending()
             : Sort.by(sortBy).ascending();
@@ -49,8 +58,8 @@ public class AlgorithmController {
     @GetMapping("/search")
     public ResponseEntity<Page<Algorithm>> searchAlgorithms(
         @RequestParam @NotBlank @Size(min = 2, max = 100) String q,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "10") int size
+        @RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page,
+        @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size
     ) {
         return ResponseEntity.ok(algorithmService.search(q, PageRequest.of(page, size)));
     }
@@ -68,7 +77,12 @@ public class AlgorithmController {
         @PathVariable String slug,
         @Valid @RequestBody ExecutionRequest request
     ) {
-        if (request.input().length > 10_000) {
+        String normalizedSlug = AlgorithmApplicationService.canonicalSortName(slug);
+        int maxInputSize = switch (normalizedSlug) {
+            case "bubble", "selection", "insertion", "quick" -> MAX_QUADRATIC_INPUT_SIZE;
+            default -> MAX_EXECUTION_INPUT_SIZE;
+        };
+        if (request.input().length > maxInputSize) {
             return CompletableFuture.completedFuture(
                 ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build());
         }
@@ -82,7 +96,7 @@ public class AlgorithmController {
         @PathVariable String slug,
         @Valid @RequestBody DpRequest request
     ) {
-        var result = algorithmService.solveDpProblem(slug, (Object[]) request.args());
+        var result = algorithmService.solveDpProblem(slug, request.args());
         return ResponseEntity.ok(result);
     }
 
@@ -100,10 +114,12 @@ public class AlgorithmController {
     }
 
     public record ExecutionRequest(
-        @NotNull @Size(min = 1, max = 10000) int[] input
+        @NotNull @Size(min = 1, max = MAX_EXECUTION_INPUT_SIZE) int[] input
     ) {}
 
-    public record DpRequest(String[] args) {}
+    public record DpRequest(
+        @NotNull @Size(min = 1, max = 3) List<@NotNull @Size(max = 1_000) String> args
+    ) {}
 
     public record CreateAlgorithmRequest(
         @NotBlank @Pattern(regexp = "^[a-z0-9-]+$") String slug,

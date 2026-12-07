@@ -1,0 +1,20 @@
+# Copy this file to vault.yml, replace every placeholder, then encrypt it with
+# `ansible-vault encrypt ansible/vars/vault.yml`. Never commit vault.yml.
+vault_jwt_secret: "CHANGE_ME"
+vault_csrf_secret: "CHANGE_ME"
+
+vault_mongodb_username: conceptualware_app
+vault_mongodb_password: "CHANGE_ME"
+
+vault_redis_password: "CHANGE_ME"
+
+vault_docker_registry_user: deploy-bot
+vault_docker_registry_password: "CHANGE_ME"
+
+vault_grafana_password: "CHANGE_ME"
+
+vault_aws_access_key_id: "CHANGE_ME"
+vault_aws_secret_access_key: "CHANGE_ME"
+
+vault_tls_cert: "CHANGE_ME"
+vault_tls_key: "CHANGE_ME"
