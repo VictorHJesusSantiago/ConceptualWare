@@ -62,6 +62,10 @@ export interface AuthTokens {
   username: string;
 }
 
+export interface RegistrationStatus {
+  message: string;
+}
+
 export interface JwtPayload {
   sub: string;
   email: string;

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -24,6 +25,7 @@ const logger = pino({
 });
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(helmet({
   contentSecurityPolicy: {
@@ -64,8 +66,16 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 app.use(pinoHttp({
   logger,
+  serializers: {
+    req: (req) => ({
+      method: req.method,
+      url: req.url,
+      remoteAddress: req.socket.remoteAddress,
+      remotePort: req.socket.remotePort,
+    }),
+  },
   customProps: (req) => ({
-    requestId: req.headers['x-request-id'] ?? crypto.randomUUID().slice(0, 8),
+    requestId: req.correlationId,
   }),
   customLogLevel: (_req, res) =>
     res.statusCode >= 500 ? 'error' :

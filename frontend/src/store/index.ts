@@ -8,6 +8,7 @@ const SESSION_REFRESH_KEY = 'cw_rt';
 
 interface AuthState {
   user: User | null;
+  sessionUserId: string | null;
   accessToken: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
@@ -17,7 +18,7 @@ interface AuthState {
 
 interface AuthActions {
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, username: string, password: string) => Promise<void>;
+  register: (email: string, username: string, password: string) => Promise<string>;
   logout: () => Promise<void>;
   silentRefresh: () => Promise<boolean>;
   clearError: () => void;
@@ -36,6 +37,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
   subscribeWithSelector(
     immer((set, get) => ({
       user: null,
+      sessionUserId: null,
       accessToken: null,
       refreshToken: sessionStorage.getItem(SESSION_REFRESH_KEY) ?? null,
       isAuthenticated: !!sessionStorage.getItem(SESSION_REFRESH_KEY),
@@ -50,6 +52,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           set(state => {
             state.accessToken = tokens.accessToken;
             state.refreshToken = tokens.refreshToken;
+            state.sessionUserId = tokens.userId;
             state.isAuthenticated = true;
             state.isLoading = false;
           });
@@ -63,14 +66,9 @@ export const useAuthStore = create<AuthState & AuthActions>()(
       register: async (email, username, password) => {
         set(state => { state.isLoading = true; state.error = null; });
         try {
-          const tokens: AuthTokens = await authApi.register(email, username, password);
-          persistTokens(tokens.accessToken, tokens.refreshToken);
-          set(state => {
-            state.accessToken = tokens.accessToken;
-            state.refreshToken = tokens.refreshToken;
-            state.isAuthenticated = true;
-            state.isLoading = false;
-          });
+          const result = await authApi.register(email, username, password);
+          set(state => { state.isLoading = false; });
+          return result.message;
         } catch (e: unknown) {
           const message = e instanceof Error ? e.message : 'Registration failed';
           set(state => { state.error = message; state.isLoading = false; });
@@ -87,6 +85,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           set(state => {
             state.accessToken = tokens.accessToken;
             state.refreshToken = tokens.refreshToken;
+            state.sessionUserId = tokens.userId;
             state.isAuthenticated = true;
           });
           return true;
@@ -95,6 +94,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           set(state => {
             state.accessToken = null;
             state.refreshToken = null;
+            state.sessionUserId = null;
             state.isAuthenticated = false;
           });
           return false;
@@ -109,6 +109,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         clearPersistedTokens();
         set(state => {
           state.user = null;
+          state.sessionUserId = null;
           state.accessToken = null;
           state.refreshToken = null;
           state.isAuthenticated = false;
@@ -129,7 +130,7 @@ registerTokenSource(
   },
   () => {
     clearPersistedTokens();
-    useAuthStore.setState({ accessToken: null, refreshToken: null, isAuthenticated: false, user: null });
+    useAuthStore.setState({ accessToken: null, refreshToken: null, isAuthenticated: false, user: null, sessionUserId: null });
     window.location.href = '/login';
   },
 );
