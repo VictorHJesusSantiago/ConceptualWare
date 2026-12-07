@@ -230,14 +230,24 @@ public class StringAlgorithms {
         }
 
         public Map<String, List<Integer>> search(String text) {
+            return search(text, 10_000);
+        }
+
+        public Map<String, List<Integer>> search(String text, int maxMatches) {
+            if (maxMatches < 1) throw new IllegalArgumentException("maxMatches must be positive");
             Map<String, List<Integer>> results = new HashMap<>();
             Node curr = root;
+            int matchCount = 0;
             for (int i = 0; i < text.length(); i++) {
                 char c = text.charAt(i);
                 while (curr != root && !curr.children.containsKey(c)) curr = curr.fail;
                 curr = curr.children.getOrDefault(c, root);
                 for (String matched : curr.output) {
+                    if (matchCount >= maxMatches) {
+                        throw new IllegalArgumentException("Search result exceeds " + maxMatches + " matches");
+                    }
                     results.computeIfAbsent(matched, k -> new ArrayList<>()).add(i);
+                    matchCount++;
                 }
             }
             return results;

@@ -195,16 +195,16 @@ public class ZeroTrustService {
                 "ConceptualWare",
                 "1.0.0",
                 List.of(
-                    new SbomComponent("spring-boot", "3.2.5", "framework",
-                        "Apache-2.0", "pkg:maven/org.springframework.boot:spring-boot@3.2.5", List.of()),
-                    new SbomComponent("spring-security", "6.2.4", "library",
-                        "Apache-2.0", "pkg:maven/org.springframework.security:spring-security-core@6.2.4", List.of()),
-                    new SbomComponent("mongodb-driver", "5.0.0", "library",
-                        "Apache-2.0", "pkg:maven/org.mongodb:mongodb-driver-sync@5.0.0", List.of()),
-                    new SbomComponent("jackson-databind", "2.17.0", "library",
-                        "Apache-2.0", "pkg:maven/com.fasterxml.jackson.core:jackson-databind@2.17.0", List.of()),
-                    new SbomComponent("jjwt", "0.11.5", "library",
-                        "Apache-2.0", "pkg:maven/io.jsonwebtoken:jjwt@0.11.5", List.of())
+                    new SbomComponent("spring-boot", "4.1.3", "framework",
+                        "Apache-2.0", "pkg:maven/org.springframework.boot:spring-boot@4.1.3", List.of()),
+                    new SbomComponent("spring-security", "7.1.3", "library",
+                        "Apache-2.0", "pkg:maven/org.springframework.security:spring-security-core@7.1.3", List.of()),
+                    new SbomComponent("mongodb-driver", "5.8.1", "library",
+                        "Apache-2.0", "pkg:maven/org.mongodb:mongodb-driver-sync@5.8.1", List.of()),
+                    new SbomComponent("jackson-databind", "2.21.8", "library",
+                        "Apache-2.0", "pkg:maven/com.fasterxml.jackson.core:jackson-databind@2.21.8", List.of()),
+                    new SbomComponent("jjwt", "0.12.5", "library",
+                        "Apache-2.0", "pkg:maven/io.jsonwebtoken:jjwt-api@0.12.5", List.of())
                 )
             );
         }

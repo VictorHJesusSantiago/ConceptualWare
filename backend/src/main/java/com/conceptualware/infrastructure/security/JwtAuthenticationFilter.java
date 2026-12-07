@@ -1,5 +1,7 @@
 package com.conceptualware.infrastructure.security;
 
+import com.conceptualware.domain.user.User;
+import com.conceptualware.infrastructure.persistence.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,6 +27,7 @@ import java.util.stream.Collectors;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -32,25 +35,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
 
         String traceId = request.getHeader("X-Trace-ID");
-        if (traceId == null) traceId = UUID.randomUUID().toString().substring(0, 8);
-        MDC.put("traceId", traceId);
+        if (traceId == null || !traceId.matches("[A-Za-z0-9._-]{1,64}"))
+            traceId = UUID.randomUUID().toString();
+        MDC.put("trace_id", traceId);
         response.setHeader("X-Trace-ID", traceId);
 
-        String token = extractToken(request);
-        if (token != null && jwtService.validateToken(token) && jwtService.isAccessToken(token)) {
-            String userId = jwtService.extractUserId(token);
-            Set<String> roles = jwtService.extractRoles(token);
-
-            var authorities = roles.stream()
-                .map(r -> new SimpleGrantedAuthority("ROLE_" + r))
-                .collect(Collectors.toList());
-
-            var auth = new UsernamePasswordAuthenticationToken(userId, null, authorities);
-            SecurityContextHolder.getContext().setAuthentication(auth);
-            MDC.put("userId", userId);
-        }
-
         try {
+            String token = extractToken(request);
+            if (token != null && jwtService.validateToken(token) && jwtService.isAccessToken(token)) {
+                String userId = jwtService.extractUserId(token);
+                User user = userRepository.findById(userId).filter(User::isActive).orElse(null);
+                if (user != null) {
+                    Set<String> roles = user.getRoles().stream()
+                        .map(Enum::name)
+                        .collect(Collectors.toSet());
+                    var authorities = roles.stream()
+                        .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
+                        .collect(Collectors.toList());
+
+                    var auth = new UsernamePasswordAuthenticationToken(userId, null, authorities);
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                    MDC.put("user_id", userId);
+                }
+            }
             filterChain.doFilter(request, response);
         } finally {
             MDC.clear();
